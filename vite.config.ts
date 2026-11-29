@@ -8,7 +8,7 @@ const base = '/' + rawBase.replace(/^\/+|\/+$/g, '') + '/';
 
 export default defineConfig({
   base: base === '//' ? '/' : base,
-  plugins: [react(), contentPlugin()],
+  plugins: [react(), contentPlugin(process.env.VITE_PAGES_SOURCE === '1')],
   resolve: {
     alias: {
       'snippet-manager/icons/brands': fileURLToPath(new URL('./src/vendor/brand-icons.ts', import.meta.url)),

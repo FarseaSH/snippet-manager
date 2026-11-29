@@ -21,9 +21,11 @@ import { useInputHistory } from './useInputHistory';
 import { CodeWrapButton, useCodeWrapping } from './CodeWrapping';
 
 interface Props { snippet: Snippet; initialTab?: string; showTitle?: boolean; notify(message: string): void }
+const isHtmlLanguage = (language: string) => ['html', 'html5', 'htm'].includes(language.trim().toLowerCase());
 
 export function SnippetDetail(props: Props) {
-  return props.snippet.type === 'transform' ? <TransformDetail key={props.snippet.path} {...props} /> : <CodeSnippetDetail key={props.snippet.path} {...props} />;
+  const { snippet } = props;
+  return snippet.type === 'transform' ? <TransformDetail key={snippet.path} {...props} /> : <CodeSnippetDetail key={snippet.path} {...props} />;
 }
 
 function CodeSnippetDetail({ snippet, initialTab, showTitle = true, notify }: Props) {
@@ -63,7 +65,7 @@ function CodeSnippetDetail({ snippet, initialTab, showTitle = true, notify }: Pr
     history.clear(historyGroups.get(sub.id)!);
   }
   const isMarkdown = Boolean(sub?.markdownPreview);
-  const isHtml = !!sub && ['html', 'html5', 'htm'].includes(sub.language.trim().toLowerCase());
+  const isHtml = !!sub && isHtmlLanguage(sub.language);
   const isPreviewable = isMarkdown || isHtml;
   const isPreview = isPreviewable && !showSource;
   const previewFiles = useMemo(() => snippet.subSnippets.map(part => ({
@@ -165,7 +167,7 @@ function CodeSnippetDetail({ snippet, initialTab, showTitle = true, notify }: Pr
           {isMarkdown && <div className={`code-view ${showSource ? 'is-inactive' : ''}`}>
             {displaySub?.markdownPreview ? <MarkdownPreview ref={previewRef} key={`${snippet.path}:${sub.id}`} preview={displaySub.markdownPreview} active={!showSource} notify={notify} /> : <MarkdownPreviewPlaceholder key={`${snippet.path}:${sub.id}`} error={renderError} />}
           </div>}
-          {previewFiles.filter(file => ['html', 'html5', 'htm'].includes(file.language.trim().toLowerCase()) && ((visitedHtml.path === snippet.path && visitedHtml.ids.has(file.id)) || file.id === sub.id)).map(file => <div key={`${snippet.path}:${file.id}`} className={`code-view ${!isHtml || file.id !== sub.id || showSource ? 'is-inactive' : ''}`}>
+          {previewFiles.filter(file => isHtmlLanguage(file.language) && ((visitedHtml.path === snippet.path && visitedHtml.ids.has(file.id)) || file.id === sub.id)).map(file => <div key={`${snippet.path}:${file.id}`} className={`code-view ${!isHtml || file.id !== sub.id || showSource ? 'is-inactive' : ''}`}>
             <HtmlPreview ref={file.id === sub.id ? htmlPreviewRef : undefined} entry={file} files={previewFiles} onEscape={() => setFocused(false)} onToggleFullscreen={() => { if (isHtml && file.id === sub.id && !showSource) toggleFocus(); }} />
           </div>)}
         </div>

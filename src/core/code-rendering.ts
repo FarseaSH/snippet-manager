@@ -2,7 +2,7 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkRehype from 'remark-rehype';
-import rehypeSanitize from 'rehype-sanitize';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
 import { createBundledHighlighter, createSingletonShorthands } from 'shiki/core';
 import { bundledLanguages } from 'shiki/langs';
@@ -43,15 +43,19 @@ function tabReference(sub: SubSnippet): Element {
 
 export async function renderMarkdownNodes(nodes: RootContent[], resolve: ResolveLink, codeBlocks?: MarkdownPreviewData['codeBlocks'], resolveTab?: ResolveTab): Promise<string> {
   const tree = structuredClone({ type: 'root', children: nodes }) as Root;
+  let includesResolvedBlob = false;
   function visit(node: any) {
     if (node.type === 'html') node.type = 'text';
     if (node.type === 'link' || node.type === 'image' || node.type === 'definition') {
-      node.url = resolve(node.url, node.type === 'image' ? 'image' : 'link');
+      const before = node.url;
+      node.url = resolve(before, node.type === 'image' ? 'image' : 'link');
+      if (node.url !== before && node.url.startsWith('blob:')) includesResolvedBlob = true;
     }
     node.children?.forEach(visit);
   }
   visit(tree);
-  const processor = unified().use(remarkRehype).use(rehypeSanitize).use(rehypeStringify);
+  const schema = includesResolvedBlob ? { ...defaultSchema, protocols: { ...defaultSchema.protocols, src: [...(defaultSchema.protocols?.src ?? []), 'blob'], href: [...(defaultSchema.protocols?.href ?? []), 'blob'] } } : defaultSchema;
+  const processor = unified().use(remarkRehype).use(rehypeSanitize, schema).use(rehypeStringify);
   const result = await processor.run(tree);
   // Only transform description inline code. Links and code examples keep their original behavior.
   if (resolveTab) {

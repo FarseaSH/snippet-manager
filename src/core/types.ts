@@ -40,6 +40,8 @@ export interface TransformConfig {
 export type TransformResult = { ok: true; output: string; language?: string } | { ok: false; error: { message: string } };
 
 export interface Folder {
+  source?: boolean;
+  status?: string;
   name: string;
   path: string;
   icon?: string;
@@ -81,4 +83,18 @@ export interface VersionManifest {
   version: string;
   library: string;
   search: string;
+}
+
+export interface SourceBundle {
+  version: string;
+  folderConfig?: string;
+  snippets: { path: string; markdown: string }[];
+  assets: Record<string, string>;
+}
+
+export interface SourceManifest {
+  schemaVersion: 1;
+  name: string;
+  version: string;
+  bundle: string;
 }

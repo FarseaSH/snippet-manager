@@ -8,7 +8,7 @@ import { folderPath, pagePath, SETTINGS_PATH } from '../src/core/paths.ts';
 const mime = (name: string) => ({ '.json': 'application/json; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.pdf': 'application/pdf' }[path.extname(name)] ?? 'application/octet-stream');
 const manifest = (base: string) => JSON.stringify({ id: base, name: 'Snippet Manager', short_name: 'Snippets', description: '查找、阅读、复制你的代码片段，支持离线使用。', lang: 'zh-CN', start_url: base, scope: base, display: 'standalone', theme_color: '#f1f3f5', background_color: '#ffffff', icons: [{ src: `${base}icons/icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: `${base}icons/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: `${base}icons/icon-maskable.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, null, 2);
 
-export function contentPlugin(): Plugin {
+export function contentPlugin(pages = false): Plugin {
   let config: ResolvedConfig;
   let content: ContentBuild;
   let server: ViteDevServer;
@@ -35,6 +35,7 @@ export function contentPlugin(): Plugin {
     name: 'snippet-content',
     configResolved(resolved) { config = resolved; },
     async configureServer(devServer) {
+      if (pages) return;
       server = devServer;
       await refresh();
       const contentRoot = path.resolve(process.env.SNIPPETS_DIR || path.join(config.root, 'snippets'));
@@ -83,7 +84,7 @@ export function contentPlugin(): Plugin {
         try {
           const pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
           const relative = pathname.startsWith(config.base) ? pathname.slice(config.base.length) : '';
-          if (/^(raw|data|content-assets|assets)\//.test(relative)) {
+          if (/^(raw|data|content-assets|assets|source)\//.test(relative)) {
             const absolute = path.resolve(config.root, config.build.outDir, relative);
             const out = path.resolve(config.root, config.build.outDir) + path.sep;
             if (!absolute.startsWith(out)) { res.statusCode = 404; res.end('Not found'); return; }
@@ -95,8 +96,9 @@ export function contentPlugin(): Plugin {
     },
     async buildStart() {
       if (config.command !== 'build') return;
-      await refresh();
       this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: manifest(config.base) });
+      if (pages) return;
+      await refresh();
       this.emitFile({ type: 'asset', fileName: `data/${content.library.version}/library.json`, source: JSON.stringify(content.library) });
       this.emitFile({ type: 'asset', fileName: `data/${content.library.version}/search.json`, source: JSON.stringify(content.search) });
       this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: content.library.version, library: `data/${content.library.version}/library.json`, search: `data/${content.library.version}/search.json` }) });
@@ -104,12 +106,15 @@ export function contentPlugin(): Plugin {
       for (const [fileName, bytes] of content.assets) this.emitFile({ type: 'asset', fileName, source: bytes });
     },
     async closeBundle() {
-      if (config.command !== 'build' || !content) return;
+      if (config.command !== 'build') return;
       const out = path.resolve(config.root, config.build.outDir);
       const shell = await fs.readFile(path.join(out, 'index.html'));
-      const routes = [SETTINGS_PATH, ...content.library.snippets.map(snippet => pagePath(snippet.path))];
-      const visit = (folder: ContentBuild['library']['folders']) => { routes.push(folderPath(folder.path)); folder.children.forEach(visit); };
-      visit(content.library.folders);
+      const routes = [SETTINGS_PATH];
+      if (!pages) {
+        routes.push(...content.library.snippets.map(snippet => pagePath(snippet.path)));
+        const visit = (folder: ContentBuild['library']['folders']) => { routes.push(folderPath(folder.path)); folder.children.forEach(visit); };
+        visit(content.library.folders);
+      }
       for (const route of routes) {
         const destination = path.join(out, decodeURIComponent(route), 'index.html');
         await fs.mkdir(path.dirname(destination), { recursive: true });
@@ -122,7 +127,7 @@ export function contentPlugin(): Plugin {
         globIgnores: ['sw.js', 'workbox-*.js', '404.html'], swDest: path.join(out, 'sw.js'),
         maximumFileSizeToCacheInBytes: Number.MAX_SAFE_INTEGER,
         modifyURLPrefix: { '': config.base }, navigateFallback: `${config.base}index.html`,
-        navigateFallbackAllowlist: [new RegExp(`^${base}(?:$|${SETTINGS_PATH.slice(1)}/?$|(?:snippet|folder)(?:/|$))`)],
+        navigateFallbackAllowlist: [new RegExp(`^${base}(?:$|[?]|${SETTINGS_PATH.slice(1)}/?(?:[?]|$)|(?:snippet|folder)(?:/|$))`)],
         clientsClaim: true, skipWaiting: false, cleanupOutdatedCaches: true, mode: 'production',
       });
       result.warnings.forEach(warning => config.logger.warn(warning));

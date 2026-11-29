@@ -575,3 +575,17 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .inline-code-feedback { position: fixed; z-index: 100; display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 16px); padding: 5px 8px; border: 1px solid #e4e4e7; border-radius: 6px; background: #fff; color: #52525b; box-shadow: 0 2px 8px #27272a14; pointer-events: none; font: 11px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
 .inline-code-feedback.is-success svg { color: #15803d; }
 .inline-code-feedback.is-error { color: #9f3535; }
+
+.folder-tree-actions { display: flex; align-items: center; }
+.code-source-status { color: var(--accent-ink); flex: 0 0 auto; }
+.source-search-scope { display: flex; align-items: center; gap: 5px; margin: 0; padding: 4px 12px; font-size: 12px; color: var(--text-secondary); }
+.source-settings { overflow: auto; padding: clamp(12px, 4vw, 38px); }
+.source-settings-heading, .source-settings li, .source-settings-actions, .source-settings form > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.source-settings-heading { justify-content: space-between; }
+.source-settings form, .source-settings ul { max-width: 720px; margin: 16px 0; padding: 0; }
+.source-settings form label, .source-settings small { display: block; margin: 5px 0; }
+.source-settings button, .source-settings input { padding: 6px 9px; border: 1px solid var(--line); border-radius: 5px; }
+.source-settings input { min-width: 0; }
+.source-settings form input { flex: 1 1 220px; }
+.source-settings li { padding: 9px 0; border-bottom: 1px solid var(--line); justify-content: space-between; }
+.source-settings li p { flex: 1 0 100%; margin: 0; font-size: 13px; color: var(--text-secondary); }

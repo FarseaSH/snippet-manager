@@ -130,6 +130,22 @@ APP_TEST_MODE=production npm run test:e2e
 
 生产测试会先以测试内容库构建 `dist/` 再启动预览。测试后运行 `npm run build` 即可重新生成个人内容的生产产物。生产测试需要 localhost 或 HTTPS，以注册 Service Worker。PWA 可安装到桌面或 Android；iPhone / iPad 通过浏览器“添加到主屏幕”。全部资源缓存成功后才提示“全库可离线使用”。新版本完整缓存后提示刷新，准备失败时旧版本继续可用。
 
+## 发布多代码源站点
+
+片段仓库的 Pages 工作流负责构建 Manager 和发布内容。Manager 使用 `VITE_PAGES_SOURCE=1` 构建网页，在浏览器里读取同站点的 `source/version.json` 和 `source/snippets.json`。`SITE_BASE` 使用实际 Pages 子路径，例如 `/snippets/`。发布新版时替换站点产物，站点只提供当前源文件。
+
+在本机用测试片段预览同一份产物：
+
+```bash
+SITE_BASE=/snippets/ VITE_PAGES_SOURCE=1 npm run build
+npm run export:source -- tests/fixtures/library dist/source "示例代码源"
+SITE_BASE=/snippets/ npm run preview
+```
+
+主页自动加载发布源。路径栏「代码源」标题旁的加号进入来源管理，可选择多个本地文件夹或添加网络源清单地址。本地文件夹在浏览器中读取。网络包校验通过后保留最新一份浏览器缓存；跨站订阅需要源站允许跨域读取。HTML 默认显示交互预览，JS 转换随输入自动运行。浏览器根据代码源和文件路径区分片段及参数历史。
+
+在支持目录监听的浏览器里，已授权的本地源会随磁盘文件修改自动更新。浏览器可以持续读取目录但缺少监听 API 时，切回页面会立即检查，页面可见期间也会间隔约 8 秒检查。一次性导入的目录通过「重新选择」更新。
+
 ## 静态构建与部署
 
 ```bash

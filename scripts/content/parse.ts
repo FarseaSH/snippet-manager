@@ -1,4 +1,3 @@
-import { renderMarkdownNodes, highlightedCode, renderMarkdownPreview } from '../../src/core/code-rendering.ts';
 import { parsePlaceholders } from '../../src/core/placeholders.ts';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -9,7 +8,7 @@ import type { Snippet, SubSnippet, Diagnostic, TransformConfig } from '../../src
 
 type Part = { sub: SubSnippet; nodes: RootContent[] };
 type Retained = { order: number; nodes: RootContent[] };
-type ResolveLink = (url: string, kind: 'link' | 'image') => string;
+export type ResolveLink = (url: string, kind: 'link' | 'image') => string;
 type ResolveTab = (title: string) => SubSnippet | undefined;
 
 export function plainText(node: unknown): string {
@@ -45,22 +44,23 @@ export function validateMetadata(raw: string): { body: string; name: string; tag
   return { body: raw.slice(front[0].length), name: metadata.snippet_name.trim(), tags: [...new Set<string>(metadata.snippet_tags)], type, transform };
 }
 
-export async function parseSnippet(raw: string, path: string, diagnostics: Diagnostic[] = [], resolve: ResolveLink = url => url): Promise<Snippet> {
+export async function parseSnippet(raw: string, path: string, diagnostics: Diagnostic[] = [], resolve: ResolveLink = url => url, render = true): Promise<Snippet> {
+  const renderer = render ? await import('../../src/core/code-rendering.ts') : undefined;
   const { body, name, tags, type, transform } = validateMetadata(raw);
   const tree = unified().use(remarkParse).use(remarkGfm).parse(body) as Root;
   if (type === 'transform') {
     const blocks = tree.children.filter((node): node is Code => node.type === 'code' && /^ {0,3}(`{3,}|~{3,})/.test(body.slice(node.position?.start.offset ?? 0)));
     if (blocks.length !== 1 || !['js', 'javascript'].includes(blocks[0].lang?.toLowerCase() || '')) throw new Error('转换 Snippet 必须包含且仅包含一个顶层 js 或 javascript 围栏代码块');
     const block = blocks[0];
-    const sub: SubSnippet = { id: 'transform-code', title: '转换代码', sourceOrder: 0, sourceDescription: '', descriptionHtml: '', language: 'javascript', code: block.value, codeHtml: await highlightedCode(block.value, 'javascript') };
+    const sub: SubSnippet = { id: 'transform-code', title: '转换代码', sourceOrder: 0, sourceDescription: '', descriptionHtml: '', language: 'javascript', code: block.value, codeHtml: renderer ? await renderer.highlightedCode(block.value, 'javascript') : '' };
     const operation: SubSnippet = { ...sub, id: 'transform', title: '转换', language: 'text', code: '', codeHtml: '' };
     const nodes = tree.children.filter(node => node !== block && !(node.type === 'heading' && node.depth === 1 && plainText(node).trim() === '转换代码'));
     const reported = new Set<string>();
-    const descriptionHtml = await renderMarkdownNodes(nodes, resolve, undefined, title => {
+    const descriptionHtml = renderer ? await renderer.renderMarkdownNodes(nodes, resolve, undefined, title => {
       const target = [operation, sub].find(item => item.title === title);
       if (!target && !reported.has(title)) { diagnostics.push({ level: 'warning', path, message: `Tab 引用“${title}”没有匹配目标，已保留原文` }); reported.add(title); }
       return target;
-    });
+    }) : '';
     const descriptionText = nodes.map(plainText).join('\n');
     return { type, transform, path, folder: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '', name, tags, raw, mainDescription: nodes.map(node => body.slice(node.position?.start.offset ?? 0, node.position?.end.offset ?? 0)).join('\n\n'), descriptionHtml, descriptionText, summary: nodes.map(previewText).join(' ').replace(/\s+/g, ' ').trim(), subSnippets: [sub] };
   }
@@ -75,7 +75,7 @@ export async function parseSnippet(raw: string, path: string, diagnostics: Diagn
       reportedReferences.add(title);
     }
   };
-  const renderNodes = (nodes: RootContent[]) => renderMarkdownNodes([...nodes, ...definitions.filter(node => !nodes.includes(node))], resolve, undefined, resolveTab);
+  const renderNodes = (nodes: RootContent[]) => renderer?.renderMarkdownNodes([...nodes, ...definitions.filter(node => !nodes.includes(node))], resolve, undefined, resolveTab);
   const main: RootContent[] = [];
   const parts: Part[] = [];
   const retained: Retained[] = [];
@@ -104,18 +104,20 @@ export async function parseSnippet(raw: string, path: string, diagnostics: Diagn
   finish();
   for (const { sub } of parts) tabsByTitle.set(sub.title, [...(tabsByTitle.get(sub.title) ?? []), sub]);
   for (const part of parts) {
-    for (const issue of parsePlaceholders(part.sub.code).issues) diagnostics.push({ level: 'warning', path, message: `${part.sub.title}：${issue}` });
+    if (render) for (const issue of parsePlaceholders(part.sub.code).issues) diagnostics.push({ level: 'warning', path, message: `${part.sub.title}：${issue}` });
     part.sub.sourceDescription = source(part.nodes);
-    part.sub.descriptionHtml = await renderNodes(part.nodes);
-    part.sub.codeHtml = await highlightedCode(part.sub.code, part.sub.language);
-    if (['md', 'markdown'].includes(part.sub.language.trim().toLowerCase())) part.sub.markdownPreview = await renderMarkdownPreview(part.sub.code, resolve);
+    if (renderer) {
+      part.sub.descriptionHtml = await renderNodes(part.nodes) ?? '';
+      part.sub.codeHtml = await renderer.highlightedCode(part.sub.code, part.sub.language);
+      if (['md', 'markdown'].includes(part.sub.language.trim().toLowerCase())) part.sub.markdownPreview = await renderer.renderMarkdownPreview(part.sub.code, resolve);
+    }
   }
   if (parts.length) for (const item of retained) diagnostics.push({ level: 'warning', path, message: `一级标题“${plainText(item.nodes[0])}”没有关联代码块，已保留正文` });
   let descriptionHtml = '';
-  if (!parts.length) descriptionHtml = await renderNodes(tree.children);
+  if (!parts.length) descriptionHtml = await renderNodes(tree.children) ?? '';
   else {
-    descriptionHtml = await renderNodes(main);
-    for (const item of retained) descriptionHtml += await renderNodes(item.nodes);
+    descriptionHtml = await renderNodes(main) ?? '';
+    for (const item of retained) descriptionHtml += await renderNodes(item.nodes) ?? '';
   }
   const allDescriptionNodes = tree.children.filter(node => !(node.type === 'code' && /^ {0,3}(`{3,}|~{3,})/.test(body.slice(node.position?.start.offset ?? 0))));
   const descriptionText = allDescriptionNodes.map(plainText).join('\n');

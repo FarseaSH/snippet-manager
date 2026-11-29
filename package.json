@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "export:source": "node --import tsx scripts/export-source.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",

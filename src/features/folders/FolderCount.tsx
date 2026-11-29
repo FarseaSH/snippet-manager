@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
-export function FolderCount({ count, expanded }: { count: number; expanded: boolean }) {
+export function FolderCount({ count, expanded, source }: { count: number; expanded: boolean; source?: boolean }) {
   const badgeRef = useRef<HTMLSpanElement>(null);
   const incomingRef = useRef<HTMLSpanElement>(null);
   const outgoingRef = useRef<HTMLSpanElement>(null);
@@ -28,7 +28,8 @@ export function FolderCount({ count, expanded }: { count: number; expanded: bool
     return () => { incoming?.cancel(); outgoing?.cancel(); };
   }, [count, expanded]);
 
-  const hint = `${expanded ? '当前文件夹' : '包含子文件夹'}：${count} 个片段`;
+  const scope = source ? (expanded ? '代码源根目录' : '整个代码源') : (expanded ? '当前文件夹' : '包含子文件夹');
+  const hint = `${scope}：${count} 个片段`;
   const digits = String(count || numbers.current).length;
   return <span ref={badgeRef} className={`folder-count folder-count-animated${count === 0 ? ' is-hidden' : ''}`} title={hint} aria-label={hint} aria-hidden={count === 0 || undefined} style={{ width: `max(22px, calc(${digits}ch + 12px))` }}>
     <span className="folder-count-numbers" aria-hidden="true">
