@@ -278,20 +278,17 @@ test('活动栏切换全库和设置，路径栏品牌返回首页', async ({ pa
   await settings.click();
   await expect(page).toHaveURL(/\/settings$/);
   await page.reload();
-  const settingsPage = page.getByRole('main', { name: '设置' });
+  const settingsPage = page.getByRole('dialog', { name: '设置', exact: true });
   await expect(settingsPage).toBeVisible();
-  await expect(settingsPage.locator('*')).toHaveCount(0);
-  await expect(activity.locator('[aria-current]')).toHaveCount(0);
+  await expect(settingsPage.getByRole('button', { name: '关闭设置' })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(activity).toHaveCSS('width', '390px');
-  const mobileLibrary = (await library.boundingBox())!;
-  const mobileSettings = (await settings.boundingBox())!;
-  expect(mobileSettings.y).toBe(mobileLibrary.y);
-  expect(mobileLibrary.x).toBe(12);
-  expect(mobileSettings.x).toBeGreaterThan(mobileLibrary.x);
+  await expect(settingsPage).toHaveCSS('width', '390px');
   await expect(settingsPage).toBeVisible();
-  await expect(page.getByLabel('搜索代码片段')).toHaveCount(0);
+  await expect(page.getByLabel('搜索代码片段')).toHaveCount(1);
+  await settingsPage.getByRole('button', { name: '关闭设置' }).click();
+  await page.getByRole('button', { name: '返回', exact: true }).click();
+  await expect(activity).toHaveCSS('width', '390px');
   await library.click();
   await expect(page).toHaveURL(/\/folder$/);
   await home.click();

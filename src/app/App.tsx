@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, type Location } from 'react-router-dom';
 import { ArrowDownToLine, ArrowLeft, ArrowLeftRight, ArrowRight, Braces, Check, Code2, Folder as FolderGlyph, Library, LoaderCircle, Search, SearchX, Settings, WifiOff, X } from 'snippet-manager/icons/ui';
 import { useContent } from './useContent';
 import { ResizablePanes } from './ResizablePanes';
@@ -14,6 +14,7 @@ import type { Folder } from '../core/types';
 import { useToastPlacement } from './useToastPlacement';
 import { useCopyModifierListener } from '../features/snippets/useCopyModifier';
 import { SourceSettings } from './SourceSettings';
+import { SettingsDialog } from './SettingsDialog';
 import { useSourceSnippet } from './useSources';
 import { useScrollActivity } from '../hooks/useScrollActivity';
 
@@ -52,11 +53,15 @@ export function App() {
   const drawerOpener = useRef<HTMLButtonElement | null>(null);
   const restoreDone = useRef(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const location = useLocation();
+  const routeLocation = useLocation();
+  const isSettings = routeLocation.pathname.replace(/\/$/, '') === SETTINGS_PATH;
+  const savedBackground = routeLocation.state?.settingsBackground as Location | undefined;
+  const settingsBackground = savedBackground && savedBackground.pathname !== SETTINGS_PATH ? savedBackground : undefined;
+  // Render the original route beneath settings so editors and scroll positions survive.
+  const location = isSettings ? settingsBackground ?? { pathname: '/', search: '', hash: '', state: null, key: 'settings-background' } : routeLocation;
   const navigate = useNavigate();
   let pathname = location.pathname.replace(/\/$/, '') || '/';
   try { pathname = decodeURIComponent(pathname); } catch { pathname = '/invalid-url'; }
-  const isSettings = pathname === SETTINGS_PATH;
   const params = new URLSearchParams(location.search);
   const snippetPath = PAGES_SOURCE ? params.get('snippet') ?? undefined : pathname.startsWith('/snippet/') ? pathname.slice(9) : undefined;
   const drawerOpen = isNarrow && Boolean(data) && snippetPath !== undefined;
@@ -85,18 +90,21 @@ export function App() {
     return data.library.snippets.filter(snippet => belongsTo(snippet.path, folder)).sort(compareNames);
   }, [data, query, results, folder]);
   useEffect(() => {
+    if (isSettings) return;
     if (!data || restoreDone.current || (PAGES_SOURCE && sources.configs.some(config => !sources.states[config.id] || sources.states[config.id].busy))) return;
     restoreDone.current = true;
     if (pathname !== '/' || location.search) return;
     const previous = readPreference('snippet-manager:last');
     if (previous && data.library.snippets.some(snippet => snippet.path === previous)) navigate(pagePath(previous), { replace: true });
-  }, [data, pathname, location.search, navigate, sources.configs, sources.states]);
+  }, [data, pathname, location.search, navigate, sources.configs, sources.states, isSettings]);
   const revealFolder = PAGES_SOURCE && selected ? selected.folder : folder;
   useEffect(() => {
-    if (selected) { savePreference('snippet-manager:last', selected.path); document.title = `${selected.name} · Snippet Manager`; }
-    else document.title = isSettings ? '设置 · Snippet Manager' : 'Snippet Manager';
+    document.title = isSettings ? '设置 · Snippet Manager' : selected ? `${selected.name} · Snippet Manager` : 'Snippet Manager';
+    if (selected && !isSettings) savePreference('snippet-manager:last', selected.path);
+  }, [selected?.path, selected?.name, isSettings]);
+  useEffect(() => {
     if (revealFolder) dispatch({ type: 'reveal', path: revealFolder, collapse: collapseSelectedFolder });
-  }, [selected?.path, selected?.name, revealFolder, isSettings, collapseSelectedFolder]);
+  }, [selected?.path, revealFolder, collapseSelectedFolder]);
   useEffect(() => {
     const mobile = window.matchMedia('(max-width: 700px)');
     const narrow = window.matchMedia('(max-width: 1100px)');
@@ -127,7 +135,7 @@ export function App() {
   }, [drawerOpen]);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || document.querySelector('.folder-icon-popover:popover-open')) return;
+      if (event.defaultPrevented || isSettings || document.querySelector('.folder-icon-popover:popover-open')) return;
       if (drawerOpen) {
         if (event.key === 'Escape') { event.preventDefault(); closeDrawer(); }
         return;
@@ -137,7 +145,7 @@ export function App() {
     };
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
-  }, [closeDrawer, drawerOpen]);
+  }, [closeDrawer, drawerOpen, isSettings]);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
   function notify(message: string) { setToast(message); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 2200); }
   function goHome() {
@@ -145,6 +153,14 @@ export function App() {
     dispatch({ type: 'query', value: '' });
     navigate('/');
   }
+  function openSettings(focusAdd = false) {
+    navigate(SETTINGS_PATH, { state: { settingsBackground: location, focusAdd } });
+  }
+  const closeSettings = useCallback(() => {
+    restoreDone.current = true;
+    if (settingsBackground && window.history.state?.idx > 0) navigate(-1);
+    else navigate('/', { replace: true });
+  }, [navigate, settingsBackground]);
   function selectFolder(path: string, collapse = false) {
     dispatch({ type: 'query', value: '' });
     if (path) dispatch({ type: 'reveal', path, collapse });
@@ -183,11 +199,11 @@ export function App() {
       <button className="activity-button" title="全部片段" aria-label="全部片段" onClick={() => selectFolder('')}>
         <Library size={21} />
       </button>
-      <button className="activity-button activity-settings" title="设置" aria-label="设置" onClick={() => navigate(SETTINGS_PATH)}>
+      <button className="activity-button activity-settings" title="设置" aria-label="设置" onClick={() => openSettings()}>
         <Settings size={21} />
       </button>
     </nav>
-    {isSettings ? PAGES_SOURCE ? <SourceSettings sources={sources} close={() => navigate('/')} /> : <main className="settings-page" aria-label="设置" /> : !data ? <main className="loading-state">{error ? <><WifiOff size={36} /><h1>暂时无法加载内容库</h1><p>{error}。请检查网络后重试。</p><button className="primary-button" onClick={retry}>重新加载</button></> : <><LoaderCircle className="spin" size={28} /><p>正在打开你的内容库…</p></>}</main> : <ResizablePanes narrow={isNarrow} mobile={isMobile} drawerOpen={drawerOpen}
+    {!data ? <main className="loading-state">{error ? <><WifiOff size={36} /><h1>暂时无法加载内容库</h1><p>{error}。请检查网络后重试。</p><button className="primary-button" onClick={retry}>重新加载</button></> : <><LoaderCircle className="spin" size={28} /><p>正在打开你的内容库…</p></>}</main> : <ResizablePanes narrow={isNarrow} mobile={isMobile} drawerOpen={drawerOpen}
       sidebar={<aside id="folder-sidebar" className="sidebar" inert={drawerOpen}>
         <button className="sidebar-brand" type="button" title="返回首页" aria-label="Snippet Manager 首页" onClick={goHome}>
           <span className="activity-logo" aria-hidden="true">
@@ -195,7 +211,7 @@ export function App() {
           </span>
           <span>Snippet Manager</span>
         </button>
-        <FolderTree root={data.library.folders} {...treeProps} manageSources={PAGES_SOURCE ? () => navigate(SETTINGS_PATH) : undefined} />
+        <FolderTree root={data.library.folders} {...treeProps} manageSources={PAGES_SOURCE ? () => openSettings(true) : undefined} />
       </aside>}
       list={<section id="snippet-list-panel" className="snippet-panel" aria-label="片段列表" inert={drawerOpen}>
         <div className="list-search">{searchField}</div>
@@ -232,8 +248,9 @@ export function App() {
         </div>
       </section>}
     />}
-    {!isSettings && <div className="mobile-cache" inert={mobileDrawer}>{!pwa.online ? <WifiOff size={12} /> : <span className="status-dot" />}{cacheText}{pwa.canInstall && <button onClick={() => void pwa.install()}>安装</button>}{pwa.cache === 'error' && <button onClick={pwa.retry}>重试</button>}</div>}
+    <div className="mobile-cache" inert={mobileDrawer}>{!pwa.online ? <WifiOff size={12} /> : <span className="status-dot" />}{cacheText}{pwa.canInstall && <button onClick={() => void pwa.install()}>安装</button>}{pwa.cache === 'error' && <button onClick={pwa.retry}>重试</button>}</div>
     {pwa.updateReady && <div className="update-banner" role="status" inert={mobileDrawer}><ArrowDownToLine size={16} /><span>新版本已完整准备好</span><button onClick={pwa.update}>刷新更新</button></div>}
     <div className={`toast ${toast ? 'visible' : ''}`} style={toastPlacement} role="status" aria-live="polite">{toast && <><Check size={15} /><span>{toast}</span></>}</div>
+    {isSettings && <SettingsDialog close={closeSettings}>{PAGES_SOURCE ? <SourceSettings sources={sources} focusAdd={routeLocation.state?.focusAdd === true} /> : <p className="settings-empty">暂无可调整的设置。</p>}</SettingsDialog>}
   </div>;
 }

@@ -39,7 +39,7 @@ export function HtmlCodeBlock({ index, code, language, sourceHtml, copyEnabled, 
     if (!fullscreen) return;
     // Escape in the host document closes this dialog before an outer expanded editor.
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || document.querySelector('.settings-dialog:modal')) return;
       event.preventDefault(); event.stopImmediatePropagation(); restore();
     };
     window.addEventListener('keydown', escape, true);

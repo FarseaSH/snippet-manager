@@ -89,7 +89,7 @@ function CodeSnippetDetail({ snippet, initialTab, showTitle = true, notify }: Pr
     if (!focused) return;
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (document.querySelector('.html-code-dialog:modal, .folder-icon-popover:popover-open')) return;
+        if (document.querySelector('dialog:modal, .folder-icon-popover:popover-open')) return;
         event.preventDefault();
         restoreEditor.current = saveCodeViewState();
         setFocused(false);

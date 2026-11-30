@@ -1,12 +1,14 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SourceConfig } from '../services/sources';
 import type { useSources } from './useSources';
 
-export function SourceSettings({ sources, close }: { sources: ReturnType<typeof useSources>; close(): void }) {
+export function SourceSettings({ sources, focusAdd = false }: { sources: ReturnType<typeof useSources>; focusAdd?: boolean }) {
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const directoryInput = useRef<HTMLInputElement>(null);
   const replacement = useRef<SourceConfig | undefined>(undefined);
+  const addButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (focusAdd) addButton.current?.focus(); }, [focusAdd]);
 
   async function choose(config?: SourceConfig) {
     setError('');
@@ -21,9 +23,9 @@ export function SourceSettings({ sources, close }: { sources: ReturnType<typeof 
     }
   }
 
-  return <main className="settings-page source-settings" aria-label="设置">
-    <div className="source-settings-heading"><h1>代码源</h1><button type="button" onClick={close}>返回片段</button></div>
-    <button className="primary-button" type="button" onClick={() => void choose()}>选择本地文件夹</button>
+  return <section className="source-settings" aria-label="代码源">
+    <h2>代码源</h2>
+    <button ref={addButton} className="primary-button" type="button" onClick={() => void choose()}>选择本地文件夹</button>
     <input ref={element => { directoryInput.current = element; element?.setAttribute('webkitdirectory', ''); }} type="file" hidden onChange={event => {
       if (event.currentTarget.files) sources.importDirectory(event.currentTarget.files, replacement.current);
       event.currentTarget.value = '';
@@ -57,5 +59,5 @@ export function SourceSettings({ sources, close }: { sources: ReturnType<typeof 
         {state?.error && <p role="status">{state.cached ? '已保留缓存。' : ''}{state.error}</p>}
       </li>;
     })}</ul>
-  </main>;
+  </section>;
 }

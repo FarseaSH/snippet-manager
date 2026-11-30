@@ -60,7 +60,7 @@ export function TransformDetail({ snippet, initialTab, showTitle, notify }: Prop
   useEffect(() => {
     if (!focused) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('.html-code-dialog:modal, .folder-icon-popover:popover-open') || (event.target instanceof Element && event.target.closest('.html-code-dialog'))) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog:modal, .folder-icon-popover:popover-open') || (event.target instanceof Element && event.target.closest('.html-code-dialog'))) return;
       const editor = focused === 'input' ? inputRef.current : focused === 'source' ? sourceRef.current : outputRef.current;
       event.preventDefault(); event.stopPropagation();
       if (!editor?.closeSearch?.()) toggleFocus();
