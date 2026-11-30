@@ -7,6 +7,8 @@ import { closeSearchPanel, search, searchKeymap } from '@codemirror/search';
 import { tags } from '@lezer/highlight';
 import { indentationMarkers } from '@replit/codemirror-indentation-markers';
 import { characterSelection } from './codemirror-selection';
+import { missingPlaceholderDecorations, missingPlaceholdersEffect } from './codemirror-placeholders';
+import type { MissingPlaceholder } from '../../core/placeholders';
 
 const externalChange = Annotation.define<boolean>();
 const configurations = new WeakMap<EditorView, { language: Compartment; readonly: Compartment; wrapping: Compartment; revision: number }>();
@@ -112,7 +114,7 @@ export function createEditor(parent: HTMLElement, code: string, editable: boolea
     state: EditorState.create({
       doc: code.replace(/\r\n?/g, '\n'),
       extensions: [
-        tomorrow, lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), drawSelection(), characterSelection,
+        tomorrow, lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), drawSelection(), characterSelection, missingPlaceholderDecorations,
         history(), indentOnInput(), documentIndentation, EditorState.tabSize.of(4), bracketMatching(),
         EditorState.allowMultipleSelections.of(true),
         foldGutter({ markerDOM(open) {
@@ -170,6 +172,10 @@ export function setWrapping(view: EditorView, enabled: boolean) {
 }
 
 export function dismissSearch(view: EditorView) { return closeSearchPanel(view); }
+
+export function setMissingPlaceholders(view: EditorView, missing: readonly MissingPlaceholder[]) {
+  view.dispatch({ effects: missingPlaceholdersEffect.of(missing) });
+}
 
 function changedRange(current: string, next: string) {
   if (current === next) return undefined;

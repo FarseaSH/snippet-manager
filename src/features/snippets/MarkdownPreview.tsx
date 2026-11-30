@@ -8,6 +8,7 @@ import { HtmlCodeBlock } from './HtmlCodeBlock';
 import { MarkdownCodeCopyOverlay } from './MarkdownCodeCopyOverlay';
 import { syncCopyModifier } from './useCopyModifier';
 import { MarkdownCodeWrapping } from './CodeWrapping';
+import { selectedFallbackCode } from './missing-placeholder-dom';
 
 interface Props { preview: MarkdownPreviewData; notify(message: string): void; active?: boolean; ref?: Ref<CodeEditorHandle> }
 
@@ -83,7 +84,13 @@ export function MarkdownPreview({ preview, notify, active = true, ref }: Props) 
       return false;
     } finally { if (pending.current.get(index) === preview) pending.current.delete(index); }
   }, [preview, notify]);
-  return <div ref={viewportRef} className="markdown-preview" role="region" aria-label="Markdown 预览" onPointerMove={syncCopyModifier} onScroll={event => {
+  return <div ref={viewportRef} className="markdown-preview" role="region" aria-label="Markdown 预览" onPointerMove={syncCopyModifier} onCopy={event => {
+    const body = viewportRef.current?.querySelector<HTMLElement>('.markdown-preview-content');
+    if (!body?.querySelector('[data-missing-placeholder]')) return;
+    const text = selectedFallbackCode(body, document.getSelection());
+    if (text === undefined) return;
+    event.preventDefault(); event.clipboardData.setData('text/plain', text);
+  }} onScroll={event => {
     scroll.current = { top: event.currentTarget.scrollTop, left: event.currentTarget.scrollLeft };
   }} onClick={event => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-preview-copy]');

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, Copy } from 'snippet-manager/icons/ui';
 import { copyText } from '../../services/clipboard';
 import { isInlineCopyModifier, syncCopyModifier, useCopyModifier, useCopyResetVersion } from './useCopyModifier';
+import { sourceTextWithoutBadges } from './missing-placeholder-dom';
 
 interface Feedback { target: HTMLElement; success: boolean }
 interface Props { children: ReactNode; resetKey?: string }
@@ -67,7 +68,7 @@ export function InlineCodeCopy({ children, resetKey }: Props) {
     event.preventDefault();
     event.stopPropagation();
     const id = ++request.current;
-    const text = target.textContent ?? '';
+    const text = sourceTextWithoutBadges(target);
     let success = true;
     try { await copyText(text); } catch { success = false; }
     if (id !== request.current || !rootRef.current?.contains(target)) return;

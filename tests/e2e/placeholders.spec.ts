@@ -91,7 +91,9 @@ test('日期控件仅在日期 Tab 打开后加载，加载期间保留参数布
     const form = page.getByRole('region', { name: '代码参数', exact: true });
     await expect(form.getByLabel('name', { exact: true })).toBeEnabled();
     expect(requests.some(url => /DateParameterInput|react-datepicker|date-fns/.test(url))).toBe(false);
-    const brands = requests.find(url => url.includes('/deps/snippet-manager_icons_brands.js'));
+    // Support both the curated prebundle and this branch's direct vendor import.
+    const brands = requests.find(url => url.includes('/deps/snippet-manager_icons_brands.js'))
+      ?? requests.find(url => url.includes('/src/vendor/brand-icons.ts'));
     expect(brands).toBeDefined();
     // Include the inline source map: unused brand data must not inflate dev pages.
     const brandResponse = await page.request.get(brands!);
@@ -108,7 +110,8 @@ test('日期控件仅在日期 Tab 打开后加载，加载期间保留参数布
     await expect(start).toBeEnabled();
     await start.click();
     await expect(page.locator('.parameter-calendar')).toBeVisible();
-    expect(requests.some(url => /\/deps\/(?:simple-icons|lucide-react)\.js/.test(url))).toBe(false);
+    expect(requests.some(url => /\/deps\/lucide-react\.js/.test(url))).toBe(false);
+    if (brands!.includes('/deps/')) expect(requests.some(url => /\/deps\/simple-icons\.js/.test(url))).toBe(false);
   } finally { release(); }
 });
 

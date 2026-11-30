@@ -9,6 +9,23 @@ export interface PlaceholderField {
 }
 export interface PlaceholderTemplate { occurrences: PlaceholderOccurrence[]; fields: PlaceholderField[]; issues: string[] }
 export type PlaceholderValues = Record<string, string>;
+export interface MissingPlaceholder {
+  from: number; to: number; name: string; type: PlaceholderType; date: boolean; time: boolean;
+}
+
+// Editors and HTML normalize line endings. Map ranges to that same display text
+// while retaining the original code separately for template and whole-code copy.
+export function normalizePlaceholderDisplay<T extends MissingPlaceholder>(code: string, missing: readonly T[]): { code: string; missing: readonly T[] } {
+  if (!code.includes('\r')) return { code, missing };
+  const removed: number[] = [];
+  for (let index = 0; index < code.length - 1; index++) if (code[index] === '\r' && code[index + 1] === '\n') removed.push(index + 1);
+  function position(offset: number) {
+    let low = 0, high = removed.length;
+    while (low < high) { const middle = (low + high) >>> 1; if (removed[middle] < offset) low = middle + 1; else high = middle; }
+    return offset - low;
+  }
+  return { code: code.replace(/\r\n?/g, '\n'), missing: missing.map(field => ({ ...field, from: position(field.from), to: position(field.to) })) };
+}
 const dateTokens = /YYYY|YY|MM|DD|HH|mm|ss|M|D|H|m|s/g;
 const defaultFormat = 'YYYY-MM-DD';
 
@@ -219,16 +236,42 @@ export function placeholderValue(field: PlaceholderField, values: PlaceholderVal
 }
 
 export function replacePlaceholders(code: string, template: PlaceholderTemplate, values: PlaceholderValues = {}): string {
+  return replacePlaceholdersWithMetadata(code, template, values).code;
+}
+
+export function replacePlaceholdersWithMetadata(code: string, template: PlaceholderTemplate, values: PlaceholderValues = {}): { code: string; missing: MissingPlaceholder[] } {
   const fields = new Map(template.fields.map(field => [field.name, field]));
   const output: string[] = [];
+  const missing: MissingPlaceholder[] = [];
+  let length = 0;
   let position = 0;
   for (const occurrence of template.occurrences) {
     const field = fields.get(occurrence.name)!;
     const value = placeholderValue(field, values);
-    output.push(code.slice(position, occurrence.start));
-    output.push(validatePlaceholderValue(field, value) ? occurrence.raw : field.type === 'date' ? formatDateValue(value!, occurrence.format) : value!);
+    const prefix = code.slice(position, occurrence.start);
+    output.push(prefix);
+    length += prefix.length;
+    const empty = (value === undefined || value === '') && field.defaultValue === undefined;
+    if (empty && !field.issue) missing.push({ from: length, to: length + occurrence.raw.length, name: field.name, type: field.type, date: field.date, time: field.time });
+    const replacement = empty || validatePlaceholderValue(field, value) ? occurrence.raw : field.type === 'date' ? formatDateValue(value!, occurrence.format) : value!;
+    output.push(replacement);
+    length += replacement.length;
     position = occurrence.end;
   }
   output.push(code.slice(position));
-  return output.join('');
+  return { code: output.join(''), missing };
+}
+
+// Keep real newlines visible even when a declaration spans multiple lines.
+export function missingPlaceholderSegments(code: string, missing: readonly MissingPlaceholder[]) {
+  return missing.flatMap(field => {
+    const parts: (MissingPlaceholder & { label: boolean; group: string })[] = [];
+    for (let from = field.from; from < field.to;) {
+      const newline = code.indexOf('\n', from);
+      const to = newline < 0 ? field.to : Math.min(field.to, newline);
+      if (from < to) parts.push({ ...field, from, to, label: parts.length === 0, group: String(field.from) });
+      from = to + 1;
+    }
+    return parts;
+  });
 }

@@ -60,15 +60,16 @@ export function useMarkdownCodeSelection(host: HTMLElement | null, enabled: bool
     const pre = host?.querySelector<HTMLElement>('pre');
     const code = pre?.querySelector('code');
     if (!enabled || !host || !pre || !code) return;
-    const text = code.textContent ?? '';
     const parts: TextPart[] = [];
     const offsets = new WeakMap<Node, TextPart>();
     const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
     let offset = 0;
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.parentElement?.closest('.missing-placeholder-raw')) continue;
       const part = { node: node as Text, start: offset, end: offset + node.textContent!.length };
       parts.push(part); offsets.set(node, part); offset = part.end;
     }
+    const text = parts.map(part => part.node.textContent ?? '').join('');
     offset = 0;
     const lines = text.split('\n').map(value => {
       const start = offset; offset += value.length + 1;
@@ -109,7 +110,9 @@ export function useMarkdownCodeSelection(host: HTMLElement | null, enabled: bool
       if (part) return part.start + position;
       const prefix = document.createRange();
       prefix.selectNodeContents(code!); prefix.setEnd(node, position);
-      return prefix.toString().length;
+      const fragment = prefix.cloneContents();
+      fragment.querySelectorAll('.missing-placeholder-raw').forEach(node => node.remove());
+      return fragment.textContent?.length ?? 0;
     }
     function update() {
       background.replaceChildren(); whitespace.replaceChildren();

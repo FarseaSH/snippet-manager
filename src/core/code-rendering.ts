@@ -12,6 +12,8 @@ import { getLanguageIcon } from './language-icons.ts';
 import type { Root, RootContent } from 'mdast';
 import type { Element, Root as HastRoot, RootContent as HastContent } from 'hast';
 import type { SubSnippet, MarkdownPreviewData } from './types.ts';
+import { normalizePlaceholderDisplay, type MissingPlaceholder } from './placeholders.ts';
+import { markdownPlaceholderMarkers } from './markdown-placeholders.ts';
 
 type ResolveLink = (url: string, kind: 'link' | 'image') => string;
 type ResolveTab = (title: string) => SubSnippet | undefined;
@@ -41,16 +43,18 @@ function tabReference(sub: SubSnippet): Element {
   };
 }
 
-export async function renderMarkdownNodes(nodes: RootContent[], resolve: ResolveLink, codeBlocks?: MarkdownPreviewData['codeBlocks'], resolveTab?: ResolveTab): Promise<string> {
+export async function renderMarkdownNodes(nodes: RootContent[], resolve: ResolveLink, codeBlocks?: MarkdownPreviewData['codeBlocks'], resolveTab?: ResolveTab, placeholders?: ReturnType<typeof markdownPlaceholderMarkers>): Promise<string> {
   const tree = structuredClone({ type: 'root', children: nodes }) as Root;
   let includesResolvedBlob = false;
   function visit(node: any) {
     if (node.type === 'html') node.type = 'text';
     if (node.type === 'link' || node.type === 'image' || node.type === 'definition') {
+      if (placeholders) node.url = placeholders.decode(node.url).code;
       const before = node.url;
       node.url = resolve(before, node.type === 'image' ? 'image' : 'link');
       if (node.url !== before && node.url.startsWith('blob:')) includesResolvedBlob = true;
     }
+    if (placeholders) for (const property of ['alt', 'title']) if (typeof node[property] === 'string') node[property] = placeholders.decode(node[property]).code;
     node.children?.forEach(visit);
   }
   visit(tree);
@@ -83,7 +87,11 @@ export async function renderMarkdownNodes(nodes: RootContent[], resolve: Resolve
         if (child.tagName === 'pre' && child.children[0]?.type === 'element' && child.children[0].tagName === 'code') {
           const blockIndex = index++;
           const block = blocks[blockIndex];
-          const highlighted = await codeToHast(block.code, highlightOptions(block.language));
+          const decoded = placeholders?.decode(block.code);
+          if (decoded) block.code = decoded.code;
+          const display = normalizePlaceholderDisplay(block.code, decoded?.ranges ?? []);
+          const highlighted = await codeToHast(display.code, highlightOptions(block.language));
+          if (display.missing.length) placeholders!.decorateCode(highlighted, display.missing);
           const icon = getLanguageIcon(block.language);
           parent.children[childIndex] = {
             type: 'element', tagName: 'div', properties: { className: ['preview-code-block'], ...(['html', 'htm', 'html5'].includes(block.language.trim().toLowerCase()) ? { dataPreviewHtml: String(blockIndex) } : {}) },
@@ -121,6 +129,7 @@ export async function renderMarkdownNodes(nodes: RootContent[], resolve: Resolve
     }
     await highlightBlocks(result);
   }
+  placeholders?.decorateText(result);
   return processor.stringify(result);
 }
 
@@ -134,11 +143,12 @@ export async function highlightedCode(code: string, language: string): Promise<s
   return codeToHtml(code, highlightOptions(language));
 }
 
-export async function renderMarkdownPreview(code: string, resolve: ResolveLink = url => url): Promise<MarkdownPreviewData> {
-  const tree = unified().use(remarkParse).use(remarkGfm).parse(code) as Root;
+export async function renderMarkdownPreview(code: string, resolve: ResolveLink = url => url, missing: readonly MissingPlaceholder[] = []): Promise<MarkdownPreviewData> {
+  const placeholders = missing.length ? markdownPlaceholderMarkers(code, missing) : undefined;
+  const tree = unified().use(remarkParse).use(remarkGfm).parse(placeholders?.masked ?? code) as Root;
   const codeBlocks: MarkdownPreviewData['codeBlocks'] = [];
   function collect(node: Root | RootContent) {
-    if (node.type === 'code') codeBlocks.push({ code: node.value, language: node.lang || 'text' });
+    if (node.type === 'code') codeBlocks.push({ code: node.value, language: placeholders?.decode(node.lang || 'text').code ?? (node.lang || 'text') });
     if ('children' in node) node.children.forEach(child => collect(child as RootContent));
   }
   collect(tree);
@@ -147,6 +157,6 @@ export async function renderMarkdownPreview(code: string, resolve: ResolveLink =
     const resolved = resolve(url, kind);
     if (url !== resolved) urls[`${kind}:${url}`] = resolved;
     return resolved;
-  }, codeBlocks);
+  }, codeBlocks, undefined, placeholders);
   return { html, codeBlocks, ...(Object.keys(urls).length ? { urls } : {}) };
 }

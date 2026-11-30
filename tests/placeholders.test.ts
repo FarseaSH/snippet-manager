@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateValue, parsePlaceholders, placeholderHelp, replacePlaceholders, validatePlaceholderValue } from '../src/core/placeholders';
+import { formatDateValue, parsePlaceholders, placeholderHelp, replacePlaceholders, replacePlaceholdersWithMetadata, missingPlaceholderSegments, normalizePlaceholderDisplay, validatePlaceholderValue } from '../src/core/placeholders';
 import { parseSnippet } from '../scripts/content/parse';
 import { renderMarkdownPreview } from '../src/core/code-rendering';
 import type { Diagnostic } from '../src/core/types';
@@ -7,6 +7,44 @@ import type { Diagnostic } from '../src/core/types';
 const render = (code: string, values: Record<string, string> = {}) => replacePlaceholders(code, parsePlaceholders(code), values);
 
 describe('占位符语法与替换', () => {
+  it('CRLF、LF 和混合换行按同一显示文本映射位置，原代码和元数据保持不变', () => {
+    const source = '😀 @prefix:text:long value@\r\n第二行\n@name@\r\n@when:date@\r@tail@';
+    const rendered = replacePlaceholdersWithMetadata(source, parsePlaceholders(source));
+    const before = structuredClone(rendered);
+    const display = normalizePlaceholderDisplay(rendered.code, rendered.missing);
+    expect(display.code).toBe(rendered.code.replace(/\r\n?/g, '\n'));
+    for (const field of display.missing) {
+      const raw = field.name === 'when' ? '@when:date@' : `@${field.name}@`;
+      expect(display.code.slice(field.from, field.to)).toBe(raw);
+      expect(field.from).toBe(display.code.indexOf(raw));
+    }
+    expect(rendered).toEqual(before);
+  });
+  it('未填写项保留原文并记录替换后的范围，默认值、零值和普通字符串不误标记', () => {
+    const source = '@filled:text:default@ / @name:text[说明]@ / @count:number@ / @space@ / @again@ @again:text:fallback@';
+    const result = replacePlaceholdersWithMetadata(source, parsePlaceholders(source), { filled: 'long value', count: '0', space: ' ' });
+    expect(result.code).toBe('long value / @name:text[说明]@ / 0 /   / fallback fallback');
+    expect(result.missing).toHaveLength(1);
+    expect(result.missing[0].name).toBe('name');
+    expect(result.code.slice(result.missing[0].from, result.missing[0].to)).toBe('@name:text[说明]@');
+    const cleared = replacePlaceholdersWithMetadata('@x@ @x@', parsePlaceholders('@x@ @x@'), { x: '' });
+    expect(cleared.code).toBe('@x@ @x@');
+    expect(cleared.missing).toHaveLength(2);
+  });
+  it('只标记缺值，不将有值但格式错误、声明冲突或普通文本作为未填写项', () => {
+    const source = '@n:number@ @bad:unknown@ @x:text@ @x:number@ @lookalike@';
+    const result = replacePlaceholdersWithMetadata(source, parsePlaceholders(source), { n: 'invalid', lookalike: '@not-a-variable@' });
+    expect(result.code).toBe('@n:number@ @bad:unknown@ @x:text@ @x:number@ @not-a-variable@');
+    expect(result.missing).toEqual([]);
+  });
+  it('多行声明保留换行，每次出现只显示一个变量名，日期共享时间需求', () => {
+    const source = '@d:date(YYYY-MM-DD)@ @d:date(HH:mm)@\n@x:text[多行\n说明]@';
+    const result = replacePlaceholdersWithMetadata(source, parsePlaceholders(source));
+    expect(result.missing[0]).toMatchObject({ type: 'date', date: true, time: true });
+    const segments = missingPlaceholderSegments(result.code, result.missing);
+    expect(segments.filter(part => part.label)).toHaveLength(3);
+    expect(segments.every(part => !source.slice(part.from, part.to).includes('\n'))).toBe(true);
+  });
   it('填写提示位于类型、正则和日期格式之后，兼容省略类型及旧默认值', () => {
     const code = '@name:text/^[a-z]+$/[填写用户名 e.g. alice]:demo@ @host:[服务器地址]:https://example.com:8080@ @day:date(YYYY-MM-DD[T]HH:mm)[开始时间]:2026-11-10T14:30@';
     const template = parsePlaceholders(code);
@@ -41,16 +79,16 @@ describe('占位符语法与替换', () => {
     expect(template.issues[0]).toContain('填写提示缺少结束 ]');
     expect(replacePlaceholders(code, template)).toBe('@bad:text[missing@ yes');
   });
-  it('空输入回退到默认值，空格仍是实际输入，文本空默认值与无默认值保持原有替换', () => {
+  it('空输入回退到默认值，保留显式空默认值，无默认值的空输入保留声明', () => {
     expect(render('@name::demo@ @port:number:8080@ @day:date:2026-11-10@', { name: '', port: '', day: '' })).toBe('demo 8080 2026-11-10');
     expect(render('@name::demo@', { name: ' ' })).toBe(' ');
     expect(render('@name:text:@')).toBe('');
-    expect(render('@name@', { name: '' })).toBe('');
+    expect(render('@name@', { name: '' })).toBe('@name@');
     expect(render('@port:number:bad@', { port: '' })).toBe('@port:number:bad@');
   });
   it('支持省略类型、默认值以及中文名称，并保留未填写的占位符', () => {
     expect(render('@host@ @host:text@ @名称::demo@ @port:number:8080@')).toBe('@host@ @host:text@ demo 8080');
-    expect(render('@name@ @name@', { name: '' })).toBe(' ');
+    expect(render('@name@ @name@', { name: '' })).toBe('@name@ @name@');
     expect(parsePlaceholders('name@example.com @decorator\ncall()').fields).toEqual([]);
   });
   it('同名变量生成一个字段并同步替换，后出现的默认值也能生效', () => {
@@ -151,6 +189,29 @@ describe('日期和时间参数', () => {
 });
 
 describe('内容生成与动态预览', () => {
+  it('Markdown 正文、行内代码和代码块装饰原模板缺值，代码块复制仍保留原文', async () => {
+    const source = '# @title:text@\n\n文件：`@日期:date(YYYYMMDD)[e.g. 2026-10-10]@_@model:text@.xlsx`\n\n正文 @plain@\n\n```javascript\nconst x = "@inside:text@";\n```';
+    const result = replacePlaceholdersWithMetadata(source, parsePlaceholders(source));
+    const preview = await renderMarkdownPreview(result.code, undefined, result.missing);
+    expect(preview.html.match(/class="missing-placeholder"/g)).toHaveLength(5);
+    expect(preview.html).toContain('data-placeholder-name="日期"');
+    expect(preview.html).toContain('data-placeholder-name="inside"');
+    expect(preview.html).not.toContain('SMUNFILLEDPARAMETER');
+    expect(preview.codeBlocks[0].code).toBe('const x = "@inside:text@";');
+  });
+  it('用户输入的相同占位文本不递归标记，链接和图片属性保持原文并经安全处理', async () => {
+    const source = '`@missing:text@` `@literal:text:okay@`\n\n[链接](/@path@) ![图片 @alt@](image.png)';
+    const result = replacePlaceholdersWithMetadata(source, parsePlaceholders(source), { literal: '@missing:text@' });
+    const preview = await renderMarkdownPreview(result.code, undefined, result.missing);
+    expect(preview.html.match(/class="missing-placeholder"/g)).toHaveLength(1);
+    expect(preview.html).toContain('href="/@path@"');
+    expect(preview.html).toContain('alt="图片 @alt@"');
+    expect(preview.html).not.toContain('SMUNFILLEDPARAMETER');
+    const unsafe = '@x:text[e.g. <script>alert(1)</script>]@';
+    const value = replacePlaceholdersWithMetadata(unsafe, parsePlaceholders(unsafe));
+    const safe = await renderMarkdownPreview(value.code, undefined, value.missing);
+    expect(safe.html).not.toContain('<script>');
+  });
   it('占位符只诊断代码，原始文件和描述保持原文', async () => {
     const raw = '---\nsnippet_name: Parameters\nsnippet_tags: []\n---\n\n@ignored:unknown@\n\n# Example\n\n```text\n@bad:unknown@ @name::hello@\n```';
     const diagnostics: Diagnostic[] = [];

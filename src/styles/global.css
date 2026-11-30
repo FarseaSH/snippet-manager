@@ -218,6 +218,11 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .placeholder-field-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-bottom: 5px; color: var(--text-secondary); font: 13px/1.5 var(--font-code); overflow-wrap: anywhere; }
 .placeholder-field-heading > label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
 .placeholder-type { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--muted); }
+.missing-placeholder { display: inline; padding: 0 3px; border-radius: 3px; color: #b91c1c !important; background: #fef2f2; font: inherit; font-style: normal; line-height: inherit; white-space: nowrap; user-select: all; --cm-token-color: #b91c1c; }
+.missing-placeholder-label { display: inline; color: inherit !important; }
+.missing-placeholder-label svg { width: 1em; height: 1em; margin-right: 3px; vertical-align: -.125em; }
+.missing-placeholder-raw { display: none !important; }
+.missing-placeholder { --preview-token-color: #b91c1c; }
 .placeholder-name { min-width: 0; max-width: calc(100% - 20px); }
 .placeholder-rule { min-width: 0; color: var(--muted); font: 11px/1.5 var(--font-code); }
 .placeholder-help { min-width: 0; color: var(--muted); font: 12px/1.5 var(--font-ui); white-space: pre-wrap; }

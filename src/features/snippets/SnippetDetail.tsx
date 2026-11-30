@@ -8,7 +8,7 @@ import { LanguageIcon } from './LanguageIcon';
 import { MarkdownPreview } from './MarkdownPreview';
 import { MarkdownPreviewPlaceholder } from './MarkdownPreviewPlaceholder';
 import { CodeEditor, type CodeEditorHandle } from './CodeEditor';
-import { parsePlaceholders, replacePlaceholders, type PlaceholderValues } from '../../core/placeholders';
+import { parsePlaceholders, replacePlaceholders, replacePlaceholdersWithMetadata, type PlaceholderValues } from '../../core/placeholders';
 import { PlaceholderInputs } from './PlaceholderInputs';
 import { TabOutline } from './TabOutline';
 import { useRenderedCode } from './useRenderedCode';
@@ -54,8 +54,8 @@ function CodeSnippetDetail({ snippet, initialTab, showTitle = true, notify }: Pr
   const [wrapping, toggleWrapping] = useCodeWrapping();
   const template = useMemo(() => parsePlaceholders(sub?.code ?? ''), [sub?.code]);
   const values = parameters[sub?.id ?? ''] ?? {};
-  const code = useMemo(() => replacePlaceholders(sub?.code ?? '', template, values), [sub?.code, template, values]);
-  const { snippet: displaySub, error: renderError } = useRenderedCode(sub, code);
+  const { code, missing } = useMemo(() => replacePlaceholdersWithMetadata(sub?.code ?? '', template, values), [sub?.code, template, values]);
+  const { snippet: displaySub, error: renderError } = useRenderedCode(sub, code, true, missing);
   function changeParameter(name: string, value: string) {
     if (!sub) return;
     history.change(historyGroups.get(sub.id)!, name, value);
@@ -162,7 +162,7 @@ function CodeSnippetDetail({ snippet, initialTab, showTitle = true, notify }: Pr
         </div>
         <div className="code-views">
           <div className={`code-view ${isPreviewable && !showSource ? 'is-inactive' : ''}`}>
-            <CodeEditor ref={editorRef} key={`${snippet.path}:${sub.id}`} snippet={displaySub!} wrapping={wrapping} copyEnabled={!isPreview} onCopy={() => copy(code, '代码已复制', true)} />
+            <CodeEditor ref={editorRef} key={`${snippet.path}:${sub.id}`} snippet={displaySub!} missingPlaceholders={missing} wrapping={wrapping} copyEnabled={!isPreview} onCopy={() => copy(code, '代码已复制', true)} />
           </div>
           {isMarkdown && <div className={`code-view ${showSource ? 'is-inactive' : ''}`}>
             {displaySub?.markdownPreview ? <MarkdownPreview ref={previewRef} key={`${snippet.path}:${sub.id}`} preview={displaySub.markdownPreview} active={!showSource} notify={notify} /> : <MarkdownPreviewPlaceholder key={`${snippet.path}:${sub.id}`} error={renderError} />}
