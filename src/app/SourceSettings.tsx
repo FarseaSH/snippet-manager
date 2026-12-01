@@ -115,10 +115,10 @@ export function SourceSettings({ sources, focusAdd = false }: { sources: ReturnT
       return <li key={config.id}>
         <small><span>{config.kind === 'network' ? '网络' : '本地'}{state?.catalog ? ` · ${state.catalog.root.count} 个片段` : ''}</span>{address && <><span aria-hidden="true">·</span><span className="source-address" title={address}>{address}</span></>}</small>
         <div>
-          {config.id === 'published' ? <strong>{name}</strong> : <input key={config.name} aria-label={`代码源名称：${name}`} defaultValue={config.name} placeholder={name} onBlur={event => {
+          <input key={config.name} aria-label={`代码源名称：${name}`} defaultValue={config.name} placeholder={name} onBlur={event => {
             const value = event.target.value.trim();
             if (value !== config.name && (value || config.kind === 'network')) sources.rename(config.id, value);
-          }} />}
+          }} />
         </div>
         <div className="source-settings-actions">
           {(config.kind === 'network' || sources.nativePicker) && <button className="source-settings-icon" type="button" title={state?.error === '需要重新授权' ? '重新授权' : '刷新'} aria-label={state?.error === '需要重新授权' ? '重新授权' : '刷新'} disabled={state?.busy} onClick={() => void sources.refresh(config, { interactive: true })}><RotateCcw size={16} aria-hidden="true" /></button>}

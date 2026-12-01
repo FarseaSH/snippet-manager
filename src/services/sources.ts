@@ -1,14 +1,12 @@
 import type { SourceBundle, SourceManifest } from '../core/types';
 import { isSourcePath } from '../core/source-paths';
+import { defaultSourceConfig, restoreSourceConfigs, type SourceConfig } from '../core/source-config';
+export { networkAddress, type SourceConfig } from '../core/source-config';
 
 export interface DirectoryHandle extends FileSystemDirectoryHandle {
   queryPermission(options: { mode: 'read' }): Promise<PermissionState>;
   requestPermission(options: { mode: 'read' }): Promise<PermissionState>;
 }
-
-export type SourceConfig =
-  | { id: string; kind: 'network'; url: string; name: string }
-  | { id: string; kind: 'local'; name: string; directoryName?: string };
 
 export interface SourceFiles extends SourceBundle {
   assetBase?: string;
@@ -17,16 +15,16 @@ export interface SourceFiles extends SourceBundle {
 }
 
 const scope = import.meta.env.BASE_URL;
-const defaultSource: SourceConfig = { id: 'published', kind: 'network', url: new URL(`${scope}source/version.json`, location.origin).href, name: '' };
+const defaultSource = defaultSourceConfig(import.meta.env.VITE_DEFAULT_SOURCE_URL, scope, location.origin);
 const settingsKey = `snippet-manager:sources:${scope}`;
 
 export function readSources(): SourceConfig[] {
-  try { return [defaultSource, ...JSON.parse(localStorage.getItem(settingsKey) || '[]')]; }
-  catch { return [defaultSource]; }
+  try { return restoreSourceConfigs(JSON.parse(localStorage.getItem(settingsKey) || '[]'), defaultSource); }
+  catch { return restoreSourceConfigs([], defaultSource); }
 }
 
 export function saveSources(configs: SourceConfig[]) {
-  try { localStorage.setItem(settingsKey, JSON.stringify(configs.filter(config => config.id !== defaultSource.id))); }
+  try { localStorage.setItem(settingsKey, JSON.stringify(configs.filter(config => config.id !== 'published' || config.name))); }
   catch { /* Sources remain available for the current session. */ }
 }
 
@@ -55,14 +53,6 @@ export async function sourceStorage<T>(key: string, ...change: [value: unknown] 
   } finally { database.close(); }
 }
 
-export function networkAddress(value: string) {
-  const url = new URL(value.trim());
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) throw new Error('请输入 HTTPS 清单地址');
-  if (url.username || url.password) throw new Error('清单地址不能包含凭据');
-  url.hash = '';
-  return url.href;
-}
-
 function bundleAddress(value: string, base: string) {
   const root = new URL('.', base);
   const url = new URL(value, root);
@@ -71,9 +61,19 @@ function bundleAddress(value: string, base: string) {
 }
 
 async function fetchJson(url: string | URL, signal: AbortSignal) {
-  const response = await fetch(url, { cache: 'no-cache', credentials: 'omit', signal });
-  if (!response.ok) throw new Error(`读取失败（${response.status}）`);
-  return { data: await response.json(), url: response.url };
+  let response: Response;
+  try { response = await fetch(url, { cache: 'no-cache', credentials: 'omit', signal }); }
+  catch (error) {
+    if (signal.aborted) throw error;
+    throw new Error('代码源加载失败，请检查清单地址和网络连接');
+  }
+  if (!response.ok) throw new Error(`代码源加载失败（HTTP ${response.status}），请检查清单地址`);
+  if (/\btext\/html\b/i.test(response.headers.get('content-type') ?? '')) throw new Error('代码源加载失败：该地址返回网页，请检查清单地址');
+  try { return { data: await response.json(), url: response.url }; }
+  catch (error) {
+    if (signal.aborted) throw error;
+    throw new Error('代码源加载失败：清单或数据包不是有效的 JSON，请检查地址');
+  }
 }
 
 export async function readNetworkSource(url: string, previous: SourceFiles | undefined, signal: AbortSignal) {

@@ -47,7 +47,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .pane-divider { position: absolute; grid-row: 1 / 2; inset-block: 0; inset-inline-end: -5px; z-index: 3; width: 11px; cursor: col-resize; touch-action: none; }
 .sidebar-divider { grid-column: 1 / 2; }
 .list-divider { grid-column: 2 / 3; }
-.pane-divider::before, .pane-divider::after { content: ''; position: absolute; left: 4px; width: 2px; pointer-events: none; }
+.pane-divider::before, .pane-divider::after { content: ''; position: absolute; left: 4px; width: 2px; pointer-events: none; transition: background-color 180ms ease-in-out; }
 .pane-divider::before { inset-block: 0; }
 .pane-divider::after { top: 50%; height: 24px; transform: translateY(-50%); border-radius: 2px; background: #a1a1aa; }
 .pane-divider:hover::before { background: var(--accent-border); }

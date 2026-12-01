@@ -117,9 +117,10 @@ export function useSources(enabled: boolean) {
       if (config.kind === 'network') {
         let previous = state.catalog?.files;
         if (!previous) {
-          const cached = await sourceStorage<{ files: SourceFiles; name: string }>(`network:${config.id}`).catch(() => undefined);
+          const cached = await sourceStorage<{ files: SourceFiles; name: string; url?: string }>(`network:${config.id}`).catch(() => undefined);
           signal.throwIfAborted();
-          if (cached) {
+          const legacyAddress = new URL(`${import.meta.env.BASE_URL}source/version.json`, location.origin).href;
+          if (cached && (cached.url === config.url || (!cached.url && (config.id !== 'published' || config.url === legacyAddress)))) {
             previous = cached.files;
             state = { ...state, catalog: catalogFor(config, previous), networkName: cached.name, cached: true };
             update(config.id, { ...state, busy: true });
@@ -128,7 +129,7 @@ export function useSources(enabled: boolean) {
         try {
           const result = await readNetworkSource(config.url, previous, signal);
           signal.throwIfAborted();
-          if (result.files !== previous || result.name !== state.networkName) void sourceStorage(`network:${config.id}`, result).catch(() => {});
+          if (result.files !== previous || result.name !== state.networkName) void sourceStorage(`network:${config.id}`, { ...result, url: config.url }).catch(() => {});
           files = result.files;
           state = { ...state, networkName: result.name, cached: false };
         } catch (error) {
@@ -294,7 +295,7 @@ export function useSources(enabled: boolean) {
     const children = configs.map(config => {
       const state = states[config.id];
       const catalog = state?.catalog;
-      const name = config.name || state?.networkName || (config.id === 'published' ? '已发布片段' : config.kind === 'network' ? new URL(config.url).hostname : '');
+      const name = config.name || state?.networkName || (config.kind === 'network' ? new URL(config.url).hostname : '');
       const status = state?.busy ? '正在读取' : state?.error ? (state.cached ? '使用缓存 · 更新失败' : state.error) : catalog?.indexing ? '正在索引' : catalog?.skipped ? `跳过 ${catalog.skipped} 个文件` : undefined;
       return { ...(catalog?.root ?? { path: config.id, children: [], snippets: [], count: 0 }), name, source: true, status };
     });
@@ -305,11 +306,13 @@ export function useSources(enabled: boolean) {
   }, [configs, states]);
 
   function rename(id: string, name: string) {
-    if (id !== 'published') configure(configured.current.map(config => config.id === id ? { ...config, name } : config));
+    configure(configured.current.map(config => config.id === id ? { ...config, name } : config));
   }
 
   function sourceAddress(config: SourceConfig) {
-    return config.kind === 'network' ? config.url : config.directoryName ?? handles.current.get(config.id)?.name ?? config.name;
+    if (config.kind === 'network') return config.url;
+    const directory = config.directoryName ?? handles.current.get(config.id)?.name ?? config.name;
+    return directory ? `/.../${directory}` : '';
   }
 
   return { composed, configs, states, hiddenSources, setVisible, sourceAddress, addNetwork, chooseDirectory, addDirectory, importDirectory, nativePicker: Boolean(picker()), refresh, remove, rename };

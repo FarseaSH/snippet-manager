@@ -155,7 +155,7 @@ test('眼睛按钮在刷新右侧切换代码源树可见性，设置保留入�
   const originalUrl = page.url();
   await page.getByRole('button', { name: '设置', exact: true }).click();
   const modal = page.getByRole('dialog', { name: '设置', exact: true });
-  const source = modal.locator('li').filter({ has: page.locator('strong').getByText('已发布片段', { exact: true }) });
+  const source = modal.locator('li').filter({ has: page.getByRole('textbox', { name: '代码源名称：已发布片段', exact: true }) });
   await expect(source).toHaveCount(1);
   await page.setViewportSize({ width: 320, height: 700 });
   await expect(source.locator('.source-address')).toHaveCSS('text-overflow', 'ellipsis');
@@ -280,9 +280,9 @@ test('原生选择器仅暂存文件夹，点击添加后才注册并读取代�
   await modal.getByRole('textbox', { name: '代码源名称：暂存目录', exact: true }).fill('自定义显示名称');
   await modal.getByRole('textbox', { name: '代码源名称：暂存目录', exact: true }).blur();
   const renamedLocal = modal.locator('li').filter({ has: page.getByRole('textbox', { name: '代码源名称：自定义显示名称', exact: true }) });
-  await expect(renamedLocal.locator('.source-address')).toHaveText('暂存目录');
+  await expect(renamedLocal.locator('.source-address')).toHaveText('/.../暂存目录');
   await page.reload();
-  await expect(renamedLocal.locator('.source-address')).toHaveAttribute('title', '暂存目录');
+  await expect(renamedLocal.locator('.source-address')).toHaveAttribute('title', '/.../暂存目录');
 });
 
 test('添加区域平滑展开，切换与收起保留草稿，小屏与减少动画设置可用', async ({ page }) => {

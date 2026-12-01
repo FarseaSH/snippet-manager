@@ -77,6 +77,7 @@ export function App() {
     : PAGES_SOURCE ? params.get('folder') ?? '' : (pathname === '/folder' ? '' : pathname.startsWith('/folder/') ? pathname.slice(8) : '');
   const collapseSelectedFolder = snippetPath === undefined && Boolean(folder) && location.state?.collapsedFolder === folder;
   const query = state.query.trim();
+  const noSources = PAGES_SOURCE && !sources.configs.length;
   const folders = useMemo(() => {
     const values = new Map<string, Folder>();
     if (data) { const visit = (node: Folder) => { values.set(node.path, node); node.children.forEach(visit); }; visit(data.library.folders); }
@@ -225,7 +226,7 @@ export function App() {
           <div className="list-eyebrow">SEARCH RESULTS</div><div className="list-title"><h2>搜索结果</h2><span>{visible.length}</span></div><p>匹配 “{query}”</p>
         </div>}
         <div className={`snippet-list${listScrolling ? ' is-scrolling' : ''}`} onScroll={handleListScroll}>
-          {!visible.length && <div className="list-empty">{query ? <SearchX size={27} /> : <FolderGlyph size={27} />}<h3>{query ? '没有找到匹配片段' : '这个目录还没有片段'}</h3><p>{query ? '试试更短的关键词，或清空搜索。' : '当前目录与子目录都没有有效 Snippet。'}</p></div>}
+          {!visible.length && <div className="list-empty">{query ? <SearchX size={27} /> : <FolderGlyph size={27} />}<h3>{noSources ? '还没有添加代码源' : query ? '没有找到匹配片段' : '这个目录还没有片段'}</h3><p>{noSources ? '添加本地文件夹或网络代码源，开始浏览片段。' : query ? '试试更短的关键词，或清空搜索。' : '当前目录与子目录都没有有效 Snippet。'}</p>{noSources && <button className="primary-button" type="button" onClick={() => openSettings(true)}>添加代码源</button>}</div>}
           {visible.map((snippet, index) => <button key={snippet.path} className={`snippet-item ${selected?.path === snippet.path ? 'active' : ''}`} onClick={event => selectSnippet(event.currentTarget, snippet.path, query ? results[index]?.tabId : undefined)}>
             <div className="snippet-folder"><FolderIcon path={snippet.folder} icon={folders.get(snippet.folder)?.icon} source={folders.get(snippet.folder)?.source} size={12} /><span>{PAGES_SOURCE ? [folders.get(snippet.path.split('/')[0])?.name, ...snippet.folder.split('/').slice(1)].join(' / ') : folderLabel(snippet.folder)}</span></div>
             <div className="snippet-item-title"><strong>{snippet.name}</strong>{snippet.type === 'transform' && <span className="snippet-type-badge" role="img" aria-label="转换片段" title="转换片段"><ArrowLeftRight size={12} aria-hidden="true" /></span>}</div>

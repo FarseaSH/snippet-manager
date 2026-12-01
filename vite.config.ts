@@ -1,14 +1,19 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { contentPlugin } from './scripts/content-plugin.ts';
+import { defaultSourceConfig } from './src/core/source-config.ts';
 
 const rawBase = process.env.SITE_BASE || '/';
 const base = '/' + rawBase.replace(/^\/+|\/+$/g, '') + '/';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  try { defaultSourceConfig(env.VITE_DEFAULT_SOURCE_URL, base === '//' ? '/' : base, 'https://default-source.invalid'); }
+  catch { throw new Error('VITE_DEFAULT_SOURCE_URL 必须是有效的 HTTPS 清单地址或站点相对路径（localhost 可用 HTTP）'); }
+  return {
   base: base === '//' ? '/' : base,
-  plugins: [react(), contentPlugin(process.env.VITE_PAGES_SOURCE === '1')],
+  plugins: [react(), contentPlugin(env.VITE_PAGES_SOURCE === '1')],
   resolve: {
     alias: {
       'snippet-manager/icons/brands': fileURLToPath(new URL('./src/vendor/brand-icons.ts', import.meta.url)),
@@ -59,4 +64,5 @@ export default defineConfig({
   },
   preview: { port: 4173 },
   build: { sourcemap: false },
+  };
 });

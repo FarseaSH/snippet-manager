@@ -135,19 +135,34 @@ APP_TEST_MODE=production npm run test:e2e
 
 ## 发布多代码源站点
 
-片段仓库的 Pages 工作流负责构建 Manager 和发布内容。Manager 使用 `VITE_PAGES_SOURCE=1` 构建网页，在浏览器里读取同站点的 `source/version.json` 和 `source/snippets.json`。`SITE_BASE` 使用实际 Pages 子路径，例如 `/snippets/`。发布新版时替换站点产物，站点只提供当前源文件。
+Manager 与代码源可以独立部署。设置 `VITE_PAGES_SOURCE=1` 启用多代码源模式；未配置默认源时，从空列表开始，引导用户添加本地文件夹或网络清单，不再自动请求同站点的发布源。
+
+发布自己的源时，通过 `VITE_DEFAULT_SOURCE_URL` 指定默认清单。可以填写完整 HTTPS 地址（例如 `https://example.com/source/version.json`），也可以填写相对于站点基础路径的 `./source/version.json`；默认源名称读取清单。默认源允许重命名和隐藏，但不可删除；自定义名称和可见状态保存在当前浏览器中。修改默认清单地址后，旧地址的自定义名称与缓存不会套用到新地址。跨站清单、数据包及附件需要源站允许跨域读取。
+
+本机也可以在 `.env.local` 中设置，修改后重启开发服务器；部署时需要重新构建：
+
+```dotenv
+VITE_PAGES_SOURCE=1
+VITE_DEFAULT_SOURCE_URL=https://example.com/source/version.json
+```
+
+独立 Manager 不需要默认源时，省略第二行或将其留空。
+
+代码源站点提供 `source/version.json` 和清单指定的 `source/snippets.json`。`SITE_BASE` 使用实际 Pages 子路径，例如 `/snippets/`。发布新版时替换站点产物，站点只提供当前源文件。
 
 在本机用测试片段预览同一份产物：
 
 ```bash
-SITE_BASE=/snippets/ VITE_PAGES_SOURCE=1 npm run build
+SITE_BASE=/snippets/ VITE_PAGES_SOURCE=1 VITE_DEFAULT_SOURCE_URL=./source/version.json npm run build
 npm run export:source -- tests/fixtures/library dist/source "示例代码源"
 SITE_BASE=/snippets/ npm run preview
 ```
 
-主页自动加载发布源。活动栏设置按钮打开来源管理弹窗，路径栏「代码源」标题旁的加号直接定位添加入口，可选择多个本地文件夹或添加网络源清单地址。小屏设置铺满窗口；关闭设置后保留原片段、Tab、输入和滚动位置，也支持 Esc 和浏览器返回。本地文件夹在浏览器中读取。网络包校验通过后保留最新一份浏览器缓存；跨站订阅需要源站允许跨域读取。HTML 默认显示交互预览，JS 转换随输入自动运行。浏览器根据代码源和文件路径区分片段及参数历史。
+主页自动加载已配置的默认源及用户添加的源。活动栏设置按钮打开来源管理弹窗，路径栏「代码源」标题旁的加号直接定位添加入口，可选择多个本地文件夹或添加网络源清单地址。小屏设置铺满窗口；关闭设置后保留原片段、Tab、输入和滚动位置，也支持 Esc 和浏览器返回。本地文件夹在浏览器中读取。网络包校验通过后保留最新一份浏览器缓存；请求失败时优先使用地址匹配的缓存，并在设置中显示错误。清单地址返回 HTML 或无效 JSON 时显示可读提示，不暴露 JSON 解析器错误。HTML 默认显示交互预览，JS 转换随输入自动运行。浏览器根据代码源和文件路径区分片段及参数历史。
 
-在支持目录监听的浏览器里，已授权的本地源会随磁盘文件修改自动更新。浏览器可以持续读取目录但缺少监听 API 时，切回页面会立即检查，页面可见期间也会间隔约 8 秒检查。一次性导入的目录通过「重新选择」更新。
+在支持目录监听的浏览器里，已授权的本地源会随磁盘文件修改自动更新。浏览器可以持续读取目录但缺少监听 API 时，切回页面会立即检查，页面可见期间也会间隔约 8 秒检查。一次性导入的目录需要删除后重新添加来更新。
+
+多代码源浏览器测试使用 `npx playwright test --config playwright.pages.config.ts tests/e2e/settings.spec.ts tests/e2e/default-source.spec.ts`。该配置默认使用测试用的 `./source/version.json`；设置 `APP_TEST_DEFAULT_SOURCE_URL=''` 后运行 `tests/e2e/default-source.spec.ts` 可验证无默认源的启动流程，也可以设置外站 HTTPS 地址验证跨站默认源。
 
 ## 静态构建与部署
 
