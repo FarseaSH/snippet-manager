@@ -8,6 +8,16 @@ import { networkAddress, readNetworkSource, readSources, saveSources, sourceStor
 
 import { readLocalSource, scanDirectory } from '../services/local-directory';
 import { watchDirectory } from '../services/watch-directory';
+import { readPreference, savePreference } from '../services/clipboard';
+
+const hiddenSourcesKey = `snippet-manager:hidden-sources:${import.meta.env.BASE_URL}`;
+
+function readHiddenSources() {
+  try {
+    const stored: unknown = JSON.parse(readPreference(hiddenSourcesKey) ?? '[]');
+    return new Set<string>(Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : []);
+  } catch { return new Set<string>(); }
+}
 
 interface Catalog { files: SourceFiles; root: Folder; snippets: Snippet[]; search: SearchEntry[]; indexing: boolean; skipped: number }
 interface SourceState { catalog?: Catalog; busy?: boolean; error?: string; networkName?: string; cached?: boolean }
@@ -56,6 +66,7 @@ function catalogFor(config: SourceConfig, files: SourceFiles, { provisional, cac
 
 export function useSources(enabled: boolean) {
   const [configs, setConfigs] = useState<SourceConfig[]>(() => enabled ? readSources() : []);
+  const [hiddenSources, setHiddenSources] = useState(() => enabled ? readHiddenSources() : new Set<string>());
   const [states, setStates] = useState<Record<string, SourceState>>({});
   const current = useRef<Record<string, SourceState>>({});
   const configured = useRef(configs);
@@ -63,6 +74,10 @@ export function useSources(enabled: boolean) {
   const active = useRef(new Map<string, AbortController>());
   const watchers = useRef(new Map<string, ReturnType<typeof watchDirectory>>());
   const indexed = useRef(new Map<string, Map<string, Snippet>>());
+
+  useEffect(() => {
+    if (enabled) savePreference(hiddenSourcesKey, JSON.stringify([...hiddenSources]));
+  }, [enabled, hiddenSources]);
 
   function update(id: string, state: SourceState) {
     current.current = { ...current.current, [id]: state };
@@ -73,6 +88,15 @@ export function useSources(enabled: boolean) {
     configured.current = next;
     saveSources(next);
     setConfigs(next);
+  }
+
+  function setVisible(id: string, visible: boolean) {
+    setHiddenSources(previous => {
+      const next = new Set(previous);
+      if (visible) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }
 
   function stopWatching(id: string) {
@@ -213,21 +237,25 @@ export function useSources(enabled: boolean) {
     if (configured.current.some(value => value.id === id)) return;
     configure([...configured.current, config]);
     void refresh(config);
+    return config;
   }
 
-  async function selectDirectory(config?: SourceConfig) {
+  async function chooseDirectory() {
     const choose = picker();
     if (!choose) return;
-    const handle = await choose.call(window, readMode);
-    const entry = config ?? { id: crypto.randomUUID(), kind: 'local' as const, name: handle.name };
-    stopWatching(entry.id);
-    handles.current.set(entry.id, handle);
-    void sourceStorage(`local:${entry.id}`, handle).catch(() => {});
-    if (!config) configure([...configured.current, entry]);
-    void refresh(entry, { replace: Boolean(config) });
+    return choose.call(window, readMode);
   }
 
-  function importDirectory(items: FileList, config?: SourceConfig) {
+  function addDirectory(handle: DirectoryHandle) {
+    const entry = { id: crypto.randomUUID(), kind: 'local' as const, name: handle.name, directoryName: handle.name };
+    handles.current.set(entry.id, handle);
+    void sourceStorage(`local:${entry.id}`, handle).catch(() => {});
+    configure([...configured.current, entry]);
+    void refresh(entry);
+    return entry;
+  }
+
+  function importDirectory(items: FileList | readonly File[], config?: SourceConfig) {
     const name = items[0]?.webkitRelativePath.split('/')[0];
     if (!name) return;
     const files = new Map<string, File>();
@@ -235,7 +263,7 @@ export function useSources(enabled: boolean) {
       const path = file.webkitRelativePath.split('/').slice(1).join('/');
       if (isSourcePath(path)) files.set(path, file);
     }
-    const entry = config ?? { id: crypto.randomUUID(), kind: 'local' as const, name };
+    const entry = config ?? { id: crypto.randomUUID(), kind: 'local' as const, name, directoryName: name };
     if (!config) configure([...configured.current, entry]);
     stopWatching(entry.id);
     if (config) {
@@ -243,10 +271,12 @@ export function useSources(enabled: boolean) {
       void sourceStorage(`local:${entry.id}`, undefined).catch(() => {});
     }
     void refresh(entry, { imported: files, replace: Boolean(config) });
+    return entry;
   }
 
   function remove(id: string) {
     if (id === 'published') return;
+    setVisible(id, true);
     active.current.get(id)?.abort();
     stopWatching(id);
     handles.current.delete(id);
@@ -278,7 +308,11 @@ export function useSources(enabled: boolean) {
     if (id !== 'published') configure(configured.current.map(config => config.id === id ? { ...config, name } : config));
   }
 
-  return { composed, configs, states, addNetwork, selectDirectory, importDirectory, nativePicker: Boolean(picker()), refresh, remove, rename };
+  function sourceAddress(config: SourceConfig) {
+    return config.kind === 'network' ? config.url : config.directoryName ?? handles.current.get(config.id)?.name ?? config.name;
+  }
+
+  return { composed, configs, states, hiddenSources, setVisible, sourceAddress, addNetwork, chooseDirectory, addDirectory, importDirectory, nativePicker: Boolean(picker()), refresh, remove, rename };
 }
 
 interface RenderedSourceSnippet {

@@ -82,6 +82,10 @@ export function App() {
     if (data) { const visit = (node: Folder) => { values.set(node.path, node); node.children.forEach(visit); }; visit(data.library.folders); }
     return values;
   }, [data]);
+  const navigationRoot = useMemo(() => {
+    const root = data?.library.folders;
+    return root && PAGES_SOURCE ? { ...root, children: root.children.filter(source => !sources.hiddenSources.has(source.path)) } : root;
+  }, [data, sources.hiddenSources]);
   const searchSource = PAGES_SOURCE && searchCurrent ? folder.split('/')[0] : '';
   const results = useMemo(() => data && query ? searchSnippets(searchSource ? data.search.filter(entry => belongsTo(entry.path, searchSource)) : data.search, query) : [], [data, query, searchSource]);
   const visible = useMemo(() => {
@@ -211,7 +215,7 @@ export function App() {
           </span>
           <span>Snippet Manager</span>
         </button>
-        <FolderTree root={data.library.folders} {...treeProps} manageSources={PAGES_SOURCE ? () => openSettings(true) : undefined} />
+        <FolderTree root={navigationRoot!} {...treeProps} manageSources={PAGES_SOURCE ? () => openSettings(true) : undefined} />
       </aside>}
       list={<section id="snippet-list-panel" className="snippet-panel" aria-label="片段列表" inert={drawerOpen}>
         <div className="list-search">{searchField}</div>

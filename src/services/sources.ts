@@ -8,7 +8,7 @@ export interface DirectoryHandle extends FileSystemDirectoryHandle {
 
 export type SourceConfig =
   | { id: string; kind: 'network'; url: string; name: string }
-  | { id: string; kind: 'local'; name: string };
+  | { id: string; kind: 'local'; name: string; directoryName?: string };
 
 export interface SourceFiles extends SourceBundle {
   assetBase?: string;
