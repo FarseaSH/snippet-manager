@@ -8,6 +8,9 @@ describe('folder appearance values', () => {
     expect(isFolderAppearance({ type: 'icon', name: 'folder', color: 'url(example)' })).toBe(false);
     expect(isFolderAppearance(null)).toBe(false);
     expect(isFolderAppearance({ type: 'language', language: 'python' })).toBe(true);
+    for (const language of ['csharp', 'powershell', 'sql']) {
+      expect(isFolderAppearance({ type: 'language', language })).toBe(true);
+    }
     expect(isFolderAppearance({ type: 'language', language: 'unknown' })).toBe(false);
   });
   it('treats complete emoji sequences as one choice', () => {

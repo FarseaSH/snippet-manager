@@ -101,6 +101,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .folder-icon-trigger:hover { color: var(--muted); }
 .folder-icon-trigger:hover > svg { color: #3f3f46 !important; }
 .folder-icon-trigger:hover > svg.language-icon:not([fill="none"]) { fill: #3f3f46; }
+.folder-icon-trigger:hover > svg.language-icon[fill="none"] { stroke: #3f3f46; }
 .folder-icon-trigger:hover::before, .folder-icon-trigger[aria-expanded="true"]::before { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .folder-icon-trigger::before { transition: none; } }
 .selected .folder-icon-trigger { color: var(--accent-ink); }

@@ -1,3 +1,5 @@
+import { languageName } from './language-name.ts';
+
 export const folderIconOptions = [
   ['folder', '文件夹'], ['folder-open', '打开的文件夹'], ['book-open', '书本 文档'], ['bookmark', '书签'],
   ['archive', '归档'], ['box', '收纳 箱子'], ['briefcase', '工作 公文包'], ['code', '代码'],
@@ -17,7 +19,7 @@ export const folderColors = [
   ['#71717a', '灰色'], ['#c2410c', '深橙'], ['#d97706', '琥珀'], ['#16a34a', '绿色'],
   ['#0891b2', '青色'], ['#2563eb', '蓝色'], ['#7c3aed', '紫色'], ['#db2777', '粉色'],
 ] as const;
-export const folderLanguages = ['python', 'javascript', 'typescript', 'java', 'bash', 'bat', 'zsh', 'fish', 'c', 'cpp', 'go', 'rust', 'ruby', 'php', 'swift', 'kotlin', 'dart', 'scala', 'lua', 'r', 'html', 'css', 'scss', 'sass', 'json', 'yaml', 'xml', 'markdown', 'dockerfile', 'graphql', 'mysql', 'postgresql', 'sqlite'] as const;
+export const folderLanguages = (['python', 'javascript', 'typescript', 'java', 'powershell', 'bash', 'bat', 'zsh', 'c', 'cpp', 'csharp', 'go', 'rust', 'ruby', 'php', 'swift', 'kotlin', 'dart', 'scala', 'lua', 'r', 'html', 'css', 'scss', 'sass', 'json', 'yaml', 'xml', 'markdown', 'dockerfile', 'graphql', 'sql', 'mysql', 'postgresql', 'sqlite'] as const).slice().sort((a, b) => languageName(a).localeCompare(languageName(b), 'en'));
 
 export function isSingleEmoji(value: string): boolean {
   if (!value || value.length > 64 || !/(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[0-9#*]\uFE0F?\u20E3)/u.test(value)) return false;

@@ -7,8 +7,14 @@ import {
 } from '../vendor/brand-icons.ts';
 
 import { javaIcon } from '../vendor/java-icon.ts';
+import { csharpIcon, powershellIcon } from '../vendor/additional-language-icons.ts';
 
-type LanguageIconData = Pick<SimpleIcon, 'slug' | 'path'> & { hex?: string; stroke?: true; viewBox?: string };
+type LanguageIconData = Pick<SimpleIcon, 'slug' | 'path'> & { hex?: string; stroke?: true; viewBox?: string; fillRule?: 'evenodd' };
+// Generic SQL uses a database cylinder rather than a specific database vendor's logo.
+const sqlIcon: LanguageIconData = {
+  slug: 'sql', hex: '336791', stroke: true,
+  path: 'M20 6c0 2.21-3.58 4-8 4S4 8.21 4 6s3.58-4 8-4 8 1.79 8 4ZM4 6v12c0 2.21 3.58 4 8 4s8-1.79 8-4V6M4 12c0 2.21 3.58 4 8 4s8-1.79 8-4',
+};
 // Lucide Terminal: a flat command prompt without a surrounding frame.
 const terminalIcon: LanguageIconData = { slug: 'terminal', path: 'm4 17 6-6-6-6M12 19h8', stroke: true };
 // A custom $_ prompt, drawn as paths so it stays independent of text fonts.
@@ -19,6 +25,7 @@ const bashIcon: LanguageIconData = {
 
 const icons = new Map<string, LanguageIconData>([
   ['python', siPython], ['javascript', siJavascript], ['typescript', siTypescript], ['java', javaIcon],
+  ['csharp', csharpIcon], ['powershell', powershellIcon], ['sql', sqlIcon],
   ['bash', bashIcon], ['bat', terminalIcon], ['cmd', terminalIcon], ['zsh', siZsh], ['fish', siFishshell],
   ['c', siC], ['cpp', siCplusplus], ['go', siGo], ['rust', siRust],
   ['ruby', siRuby], ['php', siPhp], ['swift', siSwift], ['kotlin', siKotlin],
@@ -33,6 +40,7 @@ const aliases = new Map<string, string>([
   ['mjs', 'javascript'], ['cjs', 'javascript'], ['ts', 'typescript'], ['tsx', 'typescript'],
   ['sh', 'bash'], ['shell', 'bash'], ['shellscript', 'bash'], ['c++', 'cpp'],
   ['batch', 'bat'],
+  ['c#', 'csharp'], ['cs', 'csharp'], ['ps1', 'powershell'], ['ps', 'powershell'], ['pwsh', 'powershell'],
   ['cxx', 'cpp'], ['cc', 'cpp'], ['golang', 'go'], ['rs', 'rust'], ['rb', 'ruby'],
   ['html5', 'html'], ['css3', 'css'], ['yml', 'yaml'], ['md', 'markdown'],
   ['docker', 'dockerfile'], ['gql', 'graphql'], ['postgres', 'postgresql'],

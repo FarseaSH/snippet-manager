@@ -59,6 +59,17 @@ test('Logo 下方打开非模态面板，图标颜色立即同步到列表并持
   await popup(page).getByLabel('搜索图标', { exact: true }).hover();
   await expect(javaLogo).toHaveCSS('fill', 'rgb(234, 45, 46)');
   await expect.poll(() => stored(page, 'git')).toEqual({ type: 'language', language: 'java' });
+  for (const [name, language, paint] of [['C#', 'csharp', 'fill'], ['PowerShell', 'powershell', 'fill'], ['SQL', 'sql', 'stroke']]) {
+    await popup(page).getByLabel('搜索图标', { exact: true }).fill(name);
+    await popup(page).getByRole('button', { name: `代码语言：${name}`, exact: true }).click();
+    const logo = trigger.locator(`[data-language-icon="${language}"]`);
+    await expect(logo).toBeVisible();
+    await expect.poll(() => stored(page, 'git')).toEqual({ type: 'language', language });
+    await trigger.hover();
+    await expect(logo).toHaveCSS(paint, 'rgb(63, 63, 70)');
+    await popup(page).getByLabel('搜索图标', { exact: true }).hover();
+    await expect(logo).not.toHaveCSS(paint, 'rgb(63, 63, 70)');
+  }
   await popup(page).getByRole('button', { name: '恢复默认', exact: true }).click();
   await expect(trigger.locator('[data-folder-icon="default"]')).toBeVisible();
   await expect.poll(() => stored(page, 'git')).toBeUndefined();

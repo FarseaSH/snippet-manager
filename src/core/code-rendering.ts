@@ -34,8 +34,9 @@ function tabReference(sub: SubSnippet): Element {
       { type: 'element', tagName: 'span', properties: { className: ['tab-reference-icon'], ariaHidden: 'true' }, children: [
         { type: 'element', tagName: 'svg', properties: {
           width: 16, height: 16, viewBox: icon?.viewBox ?? '0 0 24 24', dataLanguageIcon: icon?.slug ?? 'fallback',
+          fillRule: icon?.fillRule,
           fill: !icon || icon.stroke ? 'none' : icon.hex ? `#${icon.hex}` : 'currentColor',
-          ...(!icon || icon.stroke ? { stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' } : {}),
+          ...(!icon || icon.stroke ? { stroke: icon?.hex ? '#' + icon.hex : 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' } : {}),
         }, children: [{ type: 'element', tagName: 'path', properties: { d: icon?.path ?? 'm16 18 6-6-6-6M8 6l-6 6 6 6m6-16-4 20' }, children: [] }] },
       ] },
       { type: 'element', tagName: 'span', properties: { className: ['tab-reference-name'] }, children: [{ type: 'text', value: sub.title }] },
@@ -99,8 +100,9 @@ export async function renderMarkdownNodes(nodes: RootContent[], resolve: Resolve
               { type: 'element', tagName: 'div', properties: { className: ['preview-code-header'] }, children: [
                 { type: 'element', tagName: 'svg', properties: {
                   className: ['preview-code-icon'], width: 14, height: 14, viewBox: icon?.viewBox ?? '0 0 24 24', ariaHidden: 'true', focusable: 'false', dataLanguageIcon: icon?.slug ?? 'fallback',
+                  fillRule: icon?.fillRule,
                   fill: !icon || icon.stroke ? 'none' : icon.hex ? `#${icon.hex}` : 'currentColor',
-                  ...(!icon || icon.stroke ? { stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } : {}),
+                  ...(!icon || icon.stroke ? { stroke: icon?.hex ? '#' + icon.hex : 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } : {}),
                 }, children: [{ type: 'element', tagName: 'path', properties: { d: icon?.path ?? 'm16 18 6-6-6-6M8 6l-6 6 6 6m6-16-4 20' }, children: [] }] },
                 { type: 'element', tagName: 'span', properties: { className: ['preview-code-language'] }, children: [{ type: 'text', value: block.language === 'text' ? 'Plain Text' : block.language }] },
               ] },
