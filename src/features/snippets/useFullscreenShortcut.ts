@@ -9,6 +9,7 @@ export function useFullscreenShortcut(toggle: () => void, { enabled = true, scop
     if (!enabled) return;
     const shortcut = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) || !event.shiftKey || (event.code !== 'KeyF' && event.key.toLowerCase() !== 'f')) return;
+      if (document.querySelector('.folder-icon-popover:popover-open')) return;
       const target = event.target;
       const modal = document.querySelector('dialog:modal');
       // Embedded previews own shortcuts inside their dialog, including when an outer pane is expanded.

@@ -6,7 +6,9 @@ import {
   type SimpleIcon,
 } from '../vendor/brand-icons.ts';
 
-type LanguageIconData = Pick<SimpleIcon, 'slug' | 'path'> & { hex?: string; stroke?: true };
+import { javaIcon } from '../vendor/java-icon.ts';
+
+type LanguageIconData = Pick<SimpleIcon, 'slug' | 'path'> & { hex?: string; stroke?: true; viewBox?: string };
 // Lucide Terminal: a flat command prompt without a surrounding frame.
 const terminalIcon: LanguageIconData = { slug: 'terminal', path: 'm4 17 6-6-6-6M12 19h8', stroke: true };
 // A custom $_ prompt, drawn as paths so it stays independent of text fonts.
@@ -16,7 +18,7 @@ const bashIcon: LanguageIconData = {
 };
 
 const icons = new Map<string, LanguageIconData>([
-  ['python', siPython], ['javascript', siJavascript], ['typescript', siTypescript],
+  ['python', siPython], ['javascript', siJavascript], ['typescript', siTypescript], ['java', javaIcon],
   ['bash', bashIcon], ['bat', terminalIcon], ['cmd', terminalIcon], ['zsh', siZsh], ['fish', siFishshell],
   ['c', siC], ['cpp', siCplusplus], ['go', siGo], ['rust', siRust],
   ['ruby', siRuby], ['php', siPhp], ['swift', siSwift], ['kotlin', siKotlin],

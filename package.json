@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./icons/brands": "./src/vendor/brand-icons.ts",
+    "./icons/folders": "./src/vendor/folder-icons.ts",
     "./icons/ui": "./src/vendor/ui-icons.ts"
   },
   "scripts": {

@@ -13,13 +13,14 @@ export default defineConfig({
     alias: {
       'snippet-manager/icons/brands': fileURLToPath(new URL('./src/vendor/brand-icons.ts', import.meta.url)),
       'snippet-manager/icons/ui': fileURLToPath(new URL('./src/vendor/ui-icons.ts', import.meta.url)),
+      'snippet-manager/icons/folders': fileURLToPath(new URL('./src/vendor/folder-icons.ts', import.meta.url)),
     },
   },
   optimizeDeps: {
     // Include lazy dependencies up front to avoid a second prebundle on first use.
     // The icon entries export only the icons used by this app.
     include: [
-      'snippet-manager/icons/brands', 'snippet-manager/icons/ui',
+      'snippet-manager/icons/brands', 'snippet-manager/icons/ui', 'snippet-manager/icons/folders',
       'react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime',
       'react-router-dom', 'workbox-window', 'react-datepicker', 'date-fns/locale/zh-CN',
       '@codemirror/commands', '@codemirror/language', '@codemirror/language-data',

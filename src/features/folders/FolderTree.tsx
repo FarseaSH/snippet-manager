@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronRight, Database, Library, Plus } from 'snippet-manager/icons/ui';
+import { ChevronRight, Library, Plus } from 'snippet-manager/icons/ui';
 import type { Folder } from '../../core/types';
-import { FolderIcon } from './FolderIcon';
+import { FolderIconButton } from './FolderIconButton';
 import { FolderCount } from './FolderCount';
 import { useScrollActivity } from '../../hooks/useScrollActivity';
 
@@ -31,8 +31,9 @@ function FolderItem({ folder, depth, selected, expanded, onExpand, onSelect }: F
   return <li>
     <div className={`folder-row ${selected === folder.path ? 'selected' : ''}`} data-folder-path={folder.path} style={{ paddingInlineStart: `min(calc(6px + ${depth} * var(--folder-indent, 16px)), 32%)` }}>
       {folder.children.length ? <button ref={toggleRef} type="button" className="tree-toggle" aria-label={`${open ? '收起' : '展开'} ${folder.name}`} aria-expanded={open} onClick={() => onExpand(folder.path)}><ChevronRight size={13} aria-hidden="true" /></button> : <span className="tree-spacer" />}
+      <FolderIconButton folder={folder} />
       <button className="folder-select" title={folder.status ? `${folder.name} · ${folder.status}` : folder.name} onClick={() => onSelect(folder.path, Boolean(folder.children.length && open))} aria-current={selected === folder.path ? 'page' : undefined}>
-        {folder.source ? <Database size={16} aria-hidden="true" data-source-icon="" /> : <FolderIcon icon={folder.icon} />}<span>{folder.name}</span>{folder.status && <span className="code-source-status" aria-label={folder.status}>•</span>}<FolderCount count={count} expanded={open} source={folder.source} />
+        <span>{folder.name}</span>{folder.status && <span className="code-source-status" aria-label={folder.status}>•</span>}<FolderCount count={count} expanded={open} source={folder.source} />
       </button>
     </div>
     {folder.children.length > 0 && <div ref={childrenRef} className={`folder-children${open ? ' is-open' : ''}`} inert={!open} aria-hidden={!open} onTransitionEnd={event => {

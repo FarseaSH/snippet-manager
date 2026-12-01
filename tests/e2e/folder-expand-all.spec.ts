@@ -13,7 +13,7 @@ for (const width of [1440, 390]) test(`目录名称区域 ${width}px 点击展�
   await expect(pythonToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(python.locator('.folder-count')).toBeHidden();
   await expect(python.locator('.folder-count')).toHaveCSS('opacity', '0');
-  await python.locator('.folder-select svg').click();
+  await python.locator('.folder-select').click();
   await expect(page).toHaveURL(/\/folder\/python$/);
   await expect(python.locator('.folder-select')).toHaveAttribute('aria-current', 'page');
   await expect(pythonToggle).toHaveAttribute('aria-expanded', 'false');

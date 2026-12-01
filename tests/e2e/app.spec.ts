@@ -34,19 +34,19 @@ test('目录图标继承与覆盖，列表路径和窄屏入口一致，配置�
     await expect(json.locator('.snippet-folder [data-language-icon]')).toHaveAttribute('data-language-icon', 'json');
     const scriptRow = page.locator(`.sidebar [data-folder-path="${prefix}/scripts"]`);
     await expect(page.locator(`.sidebar [data-folder-path="${prefix}"] .folder-select`)).toContainText(prefix);
-    await expect(scriptRow.locator('.folder-select [data-language-icon]')).toHaveAttribute('data-language-icon', 'python');
+    await expect(scriptRow.locator('.folder-icon-trigger [data-language-icon]')).toHaveAttribute('data-language-icon', 'python');
     childRules[0] = { 'scripts[js]': ['json[json]'] };
     await fs.writeFile(configFile, stringifyYaml(configuration));
     await expect(deep.locator('.snippet-folder [data-language-icon]')).toHaveAttribute('data-language-icon', 'javascript');
-    await expect(scriptRow.locator('.folder-select [data-language-icon]')).toHaveAttribute('data-language-icon', 'javascript');
+    await expect(scriptRow.locator('.folder-icon-trigger [data-language-icon]')).toHaveAttribute('data-language-icon', 'javascript');
     await expect(json.locator('.snippet-folder [data-language-icon]')).toHaveAttribute('data-language-icon', 'json');
     await page.getByLabel('搜索代码片段').fill('Folder Icon');
     await expect(deep.locator('.snippet-folder [data-language-icon]')).toHaveAttribute('data-language-icon', 'javascript');
     await page.getByRole('button', { name: '清空搜索' }).click();
     await page.setViewportSize({ width: 900, height: 850 });
-    await expect(page.locator('.sidebar [aria-current="page"] [data-language-icon]')).toHaveAttribute('data-language-icon', 'python');
+    await expect(page.locator('.sidebar .folder-row.selected [data-language-icon]')).toHaveAttribute('data-language-icon', 'python');
     await scriptRow.locator('.folder-select').click();
-    await expect(page.locator('.sidebar [aria-current="page"] [data-language-icon]')).toHaveAttribute('data-language-icon', 'javascript');
+    await expect(page.locator('.sidebar .folder-row.selected [data-language-icon]')).toHaveAttribute('data-language-icon', 'javascript');
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator(`.sidebar [data-folder-path="${prefix}/scripts/deep"] [data-language-icon]`)).toHaveAttribute('data-language-icon', 'javascript');
     await expect(page.locator(`.sidebar [data-folder-path="${prefix}/scripts/json"] [data-language-icon]`)).toHaveAttribute('data-language-icon', 'json');
@@ -55,7 +55,7 @@ test('目录图标继承与覆盖，列表路径和窄屏入口一致，配置�
     childRules[0] = { scripts: ['json[json]'] };
     await fs.writeFile(configFile, stringifyYaml(configuration));
     await expect(deep.locator('.snippet-folder [data-folder-icon="default"]')).toBeVisible();
-    await expect(page.locator('.sidebar [aria-current="page"] [data-folder-icon="default"]')).toBeVisible();
+    await expect(page.locator('.sidebar .folder-row.selected [data-folder-icon="default"]')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   } finally {
