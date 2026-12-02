@@ -35,8 +35,18 @@ export function contentPlugin(pages = false): Plugin {
     name: 'snippet-content',
     configResolved(resolved) { config = resolved; },
     async configureServer(devServer) {
-      if (pages) return;
       server = devServer;
+      // The PWA manifest is needed in both library and multi-source dev modes.
+      server.middlewares.use((req, res, next) => {
+        let pathname;
+        try { pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname); }
+        catch { res.statusCode = 400; res.end('Invalid URL'); return; }
+        if (pathname !== `${config.base}manifest.webmanifest`) return next();
+        res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(manifest(config.base));
+      });
+      if (pages) return;
       await refresh();
       const contentRoot = path.resolve(process.env.SNIPPETS_DIR || path.join(config.root, 'snippets'));
       server.watcher.add(contentRoot);
@@ -58,7 +68,6 @@ export function contentPlugin(pages = false): Plugin {
         try { pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname); } catch { res.statusCode = 400; res.end('Invalid URL'); return; }
         if (!pathname.startsWith(config.base)) return next();
         const relative = pathname.slice(config.base.length);
-        if (relative === 'manifest.webmanifest') { res.setHeader('Content-Type', 'application/manifest+json'); res.end(manifest(config.base)); return; }
         const allowed = ['__content/library.json', '__content/search.json', '__content/diagnostics.json', 'version.json'];
         if (!allowed.includes(relative) && !relative.startsWith('raw/') && !relative.startsWith('content-assets/')) return next();
         try {

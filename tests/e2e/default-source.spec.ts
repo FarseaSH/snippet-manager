@@ -38,6 +38,22 @@ async function cachedRecord(page: Page, update?: string) {
   }), { scope: new URL(test.info().project.use.baseURL!).pathname, update });
 }
 
+test('多代码源启动提供有效 Manifest，页面可正常渲染', async ({ page, request, baseURL }) => {
+  test.skip(!pagesMode(), '多代码源模式用例');
+  if (defaultUrl()) await configureReply(page);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('');
+  await expect(page.locator('#root > .app')).toBeVisible();
+  const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+  const response = await request.get(new URL(href!, baseURL).href);
+  expect(response.ok()).toBe(true);
+  expect(response.headers()['content-type']).toContain('application/manifest+json');
+  const manifest = await response.json();
+  expect(manifest).toMatchObject({ name: 'Snippet Manager', display: 'standalone', start_url: new URL(baseURL!).pathname, scope: new URL(baseURL!).pathname });
+  expect(errors).toEqual([]);
+});
+
 test('未配置默认源时无自动请求，空状态引导添加，已有用户源可保留', async ({ page, baseURL }) => {
   test.skip(!pagesMode() || Boolean(defaultUrl()), '无默认源配置用例');
   const automatic: string[] = [];
