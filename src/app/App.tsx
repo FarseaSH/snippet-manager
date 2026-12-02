@@ -18,6 +18,7 @@ import { SourceSettings } from './SourceSettings';
 import { SettingsDialog } from './SettingsDialog';
 import { useSourceSnippet } from './useSources';
 import { useScrollActivity } from '../hooks/useScrollActivity';
+import { WorkspaceFullscreenProvider, useWorkspaceFullscreen } from './WorkspaceFullscreen';
 
 interface NavigationState { query: string; expanded: Set<string>; tab?: string; tabPath?: string }
 type Action = { type: 'query'; value: string } | { type: 'expand'; path: string } | { type: 'expand-all'; paths: string[] } | { type: 'reveal'; path: string; collapse?: boolean } | { type: 'tab'; path: string; tab?: string };
@@ -39,6 +40,11 @@ function reducer(state: NavigationState, action: Action): NavigationState {
 }
 
 export function App() {
+  return <WorkspaceFullscreenProvider><AppContent /></WorkspaceFullscreenProvider>;
+}
+
+function AppContent() {
+  const { expanded: workspaceExpanded } = useWorkspaceFullscreen();
   const { data, error, retry, sources } = useContent();
   const pwa = usePwa();
   useCopyModifierListener();
@@ -65,7 +71,7 @@ export function App() {
   const params = new URLSearchParams(location.search);
   const snippetPath = PAGES_SOURCE ? params.get('snippet') ?? undefined : pathname.startsWith('/snippet/') ? pathname.slice(9) : undefined;
   const drawerOpen = isNarrow && Boolean(data) && snippetPath !== undefined;
-  const mobileDrawer = drawerOpen && isMobile;
+  const mobileDrawer = drawerOpen && isMobile && !workspaceExpanded;
   const listDepth = location.state?.listDepth as number | undefined;
   const selected = data?.library.snippets.find(snippet => (PAGES_SOURCE ? snippet.path : snippet.path.replace(/\.md$/i, '')) === snippetPath);
   const sourceFiles = PAGES_SOURCE && selected ? sources.states[selected.path.split('/')[0]]?.catalog?.files : undefined;
@@ -207,7 +213,7 @@ export function App() {
       </button>
     </nav>
     {!data ? <main className="loading-state">{error ? <><WifiOff size={36} /><h1>暂时无法加载内容库</h1><p>{error}。请检查网络后重试。</p><button className="primary-button" onClick={retry}>重新加载</button></> : <><LoaderCircle className="spin" size={28} /><p>正在打开你的内容库…</p></>}</main> : <ResizablePanes narrow={isNarrow} mobile={isMobile} drawerOpen={drawerOpen}
-      sidebar={<aside id="folder-sidebar" className="sidebar" inert={drawerOpen}>
+      sidebar={<aside id="folder-sidebar" className="sidebar" inert={drawerOpen || workspaceExpanded}>
         <button className="sidebar-brand" type="button" title="返回首页" aria-label="Snippet Manager 首页" onClick={goHome}>
           <span className="activity-logo" aria-hidden="true">
             <Braces size={24}><path d="m14.5 7.5-5 9" stroke="currentColor" /></Braces>
@@ -216,7 +222,7 @@ export function App() {
         </button>
         <FolderTree root={navigationRoot!} {...treeProps} manageSources={PAGES_SOURCE ? () => openSettings(true) : undefined} />
       </aside>}
-      list={<section id="snippet-list-panel" className="snippet-panel" aria-label="片段列表" inert={drawerOpen}>
+      list={<section id="snippet-list-panel" className="snippet-panel" aria-label="片段列表" inert={drawerOpen || workspaceExpanded}>
         <div className="list-search">{searchField}</div>
         {PAGES_SOURCE && query && folder && <label className="source-search-scope"><input type="checkbox" checked={searchCurrent} onChange={event => setSearchCurrent(event.target.checked)} />仅当前代码源</label>}
         {PAGES_SOURCE && query && sources.configs.some(config => (!searchSource || config.id === searchSource) && sources.states[config.id]?.catalog?.indexing) && <p className="source-search-scope" role="status">正在索引，搜索结果会继续更新</p>}

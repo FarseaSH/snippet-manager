@@ -12,6 +12,8 @@ export function useFullscreenShortcut(toggle: () => void, { enabled = true, scop
       if (document.querySelector('.folder-icon-popover:popover-open')) return;
       const target = event.target;
       const modal = document.querySelector('dialog:modal');
+      const expandedPreview = document.querySelector('.html-code-dialog:popover-open');
+      if (expandedPreview && !scope?.current?.contains(expandedPreview)) return;
       // Embedded previews own shortcuts inside their dialog, including when an outer pane is expanded.
       if (modal && !scope?.current?.contains(modal)) return;
       if (scope) {

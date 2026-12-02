@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Eye, Maximize2, Minimize2, RotateCcw } from 'snippet-manager/icons/ui';
+import { Check, Copy, Eye, RotateCcw } from 'snippet-manager/icons/ui';
 import { LanguageIcon } from './LanguageIcon';
 import { HtmlPreview, type HtmlPreviewHandle } from './HtmlPreview';
 import { useFullscreenShortcut } from './useFullscreenShortcut';
 import { MarkdownCodeCopyOverlay } from './MarkdownCodeCopyOverlay';
 import { CodeWrapButton, useCodeWrapping, useStaticCodeWrapping } from './CodeWrapping';
+import { FullscreenButton } from './FullscreenButton';
+import { useFullscreenRange, useFullscreenBounds } from '../../app/WorkspaceFullscreen';
 
 const noFiles: [] = [];
 interface Props { index: number; code: string; language: string; sourceHtml: string; copyEnabled: boolean; copyVersion: unknown; onCopy(): Promise<boolean> }
@@ -12,27 +14,38 @@ interface Props { index: number; code: string; language: string; sourceHtml: str
 export function HtmlCodeBlock({ index, code, language, sourceHtml, copyEnabled, copyVersion, onCopy }: Props) {
   const [preview, setPreview] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+  const { expanded, setExpanded } = useFullscreenRange(fullscreen);
   const [height, setHeight] = useState(160);
   const [sourceBody, setSourceBody] = useState<HTMLDivElement | null>(null);
   const [wrapping, toggleWrapping] = useCodeWrapping();
   useStaticCodeWrapping(sourceBody, wrapping, `${preview}:${code}`);
   const dialog = useRef<HTMLDialogElement>(null);
+  const bounds = useFullscreenBounds(fullscreen, expanded ? undefined : dialog);
   const previewButton = useRef<HTMLButtonElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
   const runtime = useRef<HtmlPreviewHandle>(null);
   const entry = useMemo(() => ({ id: `markdown-html-${index}`, title: `代码块 ${index + 1}`, language, code }), [index, code, language]);
 
   function restore() {
-    if (!dialog.current?.matches(':modal')) return;
-    dialog.current.close();
-    dialog.current.setAttribute('open', '');
+    const element = dialog.current;
+    if (!element || !fullscreen) return;
+    if (element.matches(':popover-open')) element.hidePopover();
+    if (element.matches(':modal')) element.close();
+    element.setAttribute('open', '');
+    setExpanded(false);
     setFullscreen(false);
     expandButton.current?.focus({ preventScroll: true });
   }
-  function toggleFullscreen() {
+  function toggleFullscreen(expand = false) {
     if (!preview || !dialog.current || getComputedStyle(dialog.current).visibility !== 'visible') return;
-    if (fullscreen) restore();
-    else { dialog.current.close(); dialog.current.showModal(); setFullscreen(true); }
+    if (fullscreen && !expand) { restore(); return; }
+    const nextExpanded = expand && !expanded;
+    if (dialog.current.matches(':popover-open')) dialog.current.hidePopover();
+    dialog.current.close();
+    if (nextExpanded) { dialog.current.setAttribute('open', ''); dialog.current.showPopover(); }
+    else dialog.current.showModal();
+    setExpanded(nextExpanded);
+    setFullscreen(true);
   }
   useFullscreenShortcut(toggleFullscreen, { enabled: preview, scope: dialog });
   useEffect(() => {
@@ -44,9 +57,9 @@ export function HtmlCodeBlock({ index, code, language, sourceHtml, copyEnabled, 
     };
     window.addEventListener('keydown', escape, true);
     return () => window.removeEventListener('keydown', escape, true);
-  }, [fullscreen]);
+  }, [fullscreen, expanded]);
 
-  return <dialog ref={dialog} open className={`html-code-dialog ${fullscreen ? 'is-fullscreen' : ''}`} role={fullscreen ? 'dialog' : 'group'} aria-modal={fullscreen || undefined} aria-label={`HTML 代码块 ${index + 1}`} onCancel={event => { event.preventDefault(); restore(); }}>
+  return <dialog ref={dialog} open popover="manual" style={bounds} className={`html-code-dialog ${fullscreen ? 'is-fullscreen' : ''}${expanded ? ' is-workspace-fullscreen' : ''}`} role={fullscreen ? 'dialog' : 'group'} aria-modal={fullscreen && !expanded || undefined} aria-label={`HTML 代码块 ${index + 1}`} onCancel={event => { event.preventDefault(); restore(); }}>
     <div className="preview-code-header html-block-header">
       <LanguageIcon language={language} size={14} />
       <span className="preview-code-language">{language}</span>
@@ -56,7 +69,7 @@ export function HtmlCodeBlock({ index, code, language, sourceHtml, copyEnabled, 
       }}><Eye size={13} />预览</button>
       <div className="html-block-actions">
         {preview && <button type="button" title="重新运行" aria-label={`重新运行代码块 ${index + 1}`} onClick={() => runtime.current?.rerun()}><RotateCcw size={14} /></button>}
-        {preview && <button ref={expandButton} type="button" title={fullscreen ? '退出全屏（Ctrl+Shift+F / Esc）' : '全屏（Ctrl+Shift+F）'} aria-label={fullscreen ? `退出代码块 ${index + 1} 全屏` : `全屏代码块 ${index + 1}`} aria-keyshortcuts="Control+Shift+F Meta+Shift+F" aria-pressed={fullscreen} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button>}
+        {preview && <FullscreenButton ref={expandButton} focused={fullscreen} expanded={expanded} className="html-block-expand" size={14} label={`全屏代码块 ${index + 1}`} restoreLabel={`退出代码块 ${index + 1} 全屏`} onToggle={toggleFullscreen} />}
         {!preview && <CodeWrapButton enabled={wrapping} onToggle={toggleWrapping} />}
         <button type="button" className="preview-copy" data-preview-copy={index} aria-label={`复制代码块 ${index + 1}`} title="复制代码"><Copy size={14} className="preview-copy-icon" /><Check size={14} className="preview-copy-check" /></button>
       </div>

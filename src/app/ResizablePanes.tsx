@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { readPreference, savePreference } from '../services/clipboard';
+import { useWorkspaceFullscreen } from './WorkspaceFullscreen';
 
 type Layout = 'wide' | 'tablet' | 'phone';
 type PaneWidths = { sidebar: number; list?: number };
@@ -74,7 +75,9 @@ interface Props {
 }
 
 export function ResizablePanes({ narrow, mobile, drawerOpen, sidebar, list, detail }: Props) {
+  const { expanded, workspace } = useWorkspaceFullscreen();
   const container = useRef<HTMLElement>(null);
+  const attach = useCallback((node: HTMLElement | null) => { container.current = node; workspace.current = node; }, [workspace]);
   const [width, setWidth] = useState(window.innerWidth);
   const [preferences, setPreferences] = useState(readWidths);
 
@@ -108,13 +111,13 @@ export function ResizablePanes({ narrow, mobile, drawerOpen, sidebar, list, deta
   }
 
   const style = { '--sidebar-width': `${sidebarWidth}px`, '--list-width': `${listWidth}px` } as CSSProperties;
-  return <main className="app-body" ref={container} style={style}>
+  return <main className={`app-body${expanded ? ' is-expanded-fullscreen' : ''}`} ref={attach} style={style}>
     {sidebar}
-    {!drawerOpen && <PaneDivider key={`${layout}-sidebar`} className="sidebar-divider" label="调整文件夹侧栏宽度" controls="folder-sidebar"
+    {!expanded && !drawerOpen && <PaneDivider key={`${layout}-sidebar`} className="sidebar-divider" label="调整文件夹侧栏宽度" controls="folder-sidebar"
       value={sidebarWidth} min={minSidebar} max={Math.max(minSidebar, leftTotal - minList)}
       onResize={(value, commit) => update(narrow ? { sidebar: value } : { sidebar: value, list: leftTotal - value }, commit)} />}
     {list}
-    {!narrow && <PaneDivider className="list-divider" label="调整片段列表宽度" controls="snippet-list-panel"
+    {!expanded && !narrow && <PaneDivider className="list-divider" label="调整片段列表宽度" controls="snippet-list-panel"
       value={listWidth} min={minList} max={maxList}
       onResize={(value, commit) => update({ sidebar: sidebarWidth, list: value }, commit)} />}
     {detail}

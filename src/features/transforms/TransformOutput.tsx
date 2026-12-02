@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
-import { Check, Code2, Copy, Eye, Maximize2, Minimize2 } from 'snippet-manager/icons/ui';
+import { Check, Code2, Copy, Eye } from 'snippet-manager/icons/ui';
 import type { SubSnippet } from '../../core/types';
 import { languageName } from '../../core/language-name';
 import { resolveTransformLanguage } from '../../core/transform';
@@ -11,10 +11,11 @@ import { MarkdownPreviewPlaceholder } from '../snippets/MarkdownPreviewPlacehold
 import { useRenderedCode } from '../snippets/useRenderedCode';
 import type { TransformState } from './useLiveTransform';
 import { CodeWrapButton, useCodeWrapping } from '../snippets/CodeWrapping';
+import { FullscreenButton } from '../snippets/FullscreenButton';
 
-interface Props { result: TransformState; fallbackLanguage: string; notify(message: string): void; focused: boolean; active: boolean; onToggleFocus(): void; ref?: Ref<CodeEditorHandle> }
+interface Props { result: TransformState; fallbackLanguage: string; notify(message: string): void; focused: boolean; expanded: boolean; active: boolean; onToggleFocus(expand: boolean): void; ref?: Ref<CodeEditorHandle> }
 
-export function TransformOutput({ result, fallbackLanguage, notify, focused, active, onToggleFocus, ref }: Props) {
+export function TransformOutput({ result, fallbackLanguage, notify, focused, expanded, active, onToggleFocus, ref }: Props) {
   const [wrapping, toggleWrapping] = useCodeWrapping();
   const [lastLanguage, setLastLanguage] = useState(() => resolveTransformLanguage(undefined, fallbackLanguage));
   const [showSource, setShowSource] = useState(false);
@@ -51,12 +52,12 @@ export function TransformOutput({ result, fallbackLanguage, notify, focused, act
     restoreView.current?.(); restoreView.current = undefined;
     if (!focused && wasFocused.current) expandRef.current?.focus({ preventScroll: true });
     wasFocused.current = focused;
-  }, [focused]);
-  function toggleFocus() {
+  }, [focused, expanded]);
+  function toggleFocus(expand: boolean) {
     const restoreCode = editorRef.current?.saveViewState();
     const restorePreview = previewRef.current?.saveViewState();
     restoreView.current = () => { restoreCode?.(); restorePreview?.(); };
-    onToggleFocus();
+    onToggleFocus(expand);
   }
   useImperativeHandle(ref, () => ({
     saveViewState() {
@@ -81,7 +82,7 @@ export function TransformOutput({ result, fallbackLanguage, notify, focused, act
         <span className="code-window-title">Markdown 预览</span>
         </>}
         {!isPreview && <div className="code-wrap-floating"><CodeWrapButton enabled={wrapping} onToggle={toggleWrapping} /></div>}
-        <button ref={expandRef} type="button" className="icon-button code-expand" aria-label={focused ? '恢复正文' : '全屏输出'} title={focused ? '恢复正文（Ctrl+Shift+F / Esc）' : '全屏输出（Ctrl+Shift+F）'} aria-keyshortcuts="Control+Shift+F Meta+Shift+F" aria-pressed={focused} aria-controls="transform-output" onClick={toggleFocus}>{focused ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
+        <FullscreenButton ref={expandRef} focused={focused} expanded={expanded} label="全屏输出" controls="transform-output" onToggle={toggleFocus} />
       </div>
       <div className="code-views">
         <div className={`code-view${isPreview ? ' is-inactive' : ''}`}>

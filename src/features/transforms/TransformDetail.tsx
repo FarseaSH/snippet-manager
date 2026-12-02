@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Check, Code2, Copy, Maximize2, Minimize2, Zap } from 'snippet-manager/icons/ui';
+import { ArrowLeftRight, Check, Code2, Copy, Zap } from 'snippet-manager/icons/ui';
 import type { Snippet, SubSnippet } from '../../core/types';
 import { languageName } from '../../core/language-name';
 import { copyText } from '../../services/clipboard';
@@ -13,6 +13,8 @@ import { TransformOutput } from './TransformOutput';
 import { useFullscreenShortcut } from '../snippets/useFullscreenShortcut';
 import { useInputHistory } from '../snippets/useInputHistory';
 import { CodeWrapButton, useCodeWrapping } from '../snippets/CodeWrapping';
+import { FullscreenButton } from '../snippets/FullscreenButton';
+import { useFullscreenRange } from '../../app/WorkspaceFullscreen';
 
 interface Props { snippet: Snippet; initialTab?: string; showTitle?: boolean; notify(message: string): void }
 const tabs = [{ id: 'transform', title: '转换' }, { id: 'transform-code', title: '转换代码' }];
@@ -27,6 +29,7 @@ export function TransformDetail({ snippet, initialTab, showTitle, notify }: Prop
   const [visitedCode, setVisitedCode] = useState(initialTab === 'transform-code');
   const [wrapping, toggleWrapping] = useCodeWrapping();
   const [focused, setFocused] = useState<'input' | 'source' | 'output'>();
+  const { expanded, setExpanded } = useFullscreenRange(Boolean(focused));
   const activePane = useRef<'input' | 'output' | undefined>(undefined);
   const inputRef = useRef<CodeEditorHandle>(null);
   const outputRef = useRef<CodeEditorHandle>(null);
@@ -48,7 +51,7 @@ export function TransformDetail({ snippet, initialTab, showTitle, notify }: Prop
   useEffect(() => {
     if (initialTab) selectTab(initialTab);
   }, [initialTab]);
-  useLayoutEffect(() => { restoreView.current?.(); restoreView.current = undefined; }, [focused]);
+  useLayoutEffect(() => { restoreView.current?.(); restoreView.current = undefined; }, [focused, expanded]);
   useEffect(() => {
     const track = (event: Event) => {
       const pane = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-transform-pane]') : null;
@@ -60,30 +63,31 @@ export function TransformDetail({ snippet, initialTab, showTitle, notify }: Prop
   useEffect(() => {
     if (!focused) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog:modal, .folder-icon-popover:popover-open') || (event.target instanceof Element && event.target.closest('.html-code-dialog'))) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog:modal, .html-code-dialog:popover-open, .folder-icon-popover:popover-open') || (event.target instanceof Element && event.target.closest('.html-code-dialog'))) return;
       const editor = focused === 'input' ? inputRef.current : focused === 'source' ? sourceRef.current : outputRef.current;
       event.preventDefault(); event.stopPropagation();
       if (!editor?.closeSearch?.()) toggleFocus();
     };
     window.addEventListener('keydown', escape, true);
     return () => window.removeEventListener('keydown', escape, true);
-  }, [focused]);
+  }, [focused, expanded]);
   function selectTab(id: string) {
     if (!tabs.some(tab => tab.id === id)) return;
     setActive(id); setFocused(undefined); activePane.current = undefined;
     if (id === 'transform-code') setVisitedCode(true);
     rowRef.current?.querySelector<HTMLButtonElement>(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
-  function toggleFocus(target?: 'input' | 'output' | 'source') {
+  function toggleFocus(target?: 'input' | 'output' | 'source', expand = false) {
     const restores = [inputRef.current, outputRef.current, sourceRef.current].map(editor => editor?.saveViewState());
     const previous = focused;
-    const next = previous ? undefined : target ?? (active === 'transform-code' ? 'source' : activePane.current ?? 'input');
+    const next = previous && !expand ? undefined : previous ?? target ?? (active === 'transform-code' ? 'source' : activePane.current ?? 'input');
     const inSearch = document.activeElement instanceof Element && Boolean(document.activeElement.closest('.cm-search'));
     restoreView.current = () => {
       restores.forEach(restore => restore?.());
       if ((next === 'input' && !inSearch) || previous === 'input') inputRef.current?.focus?.();
       else if (previous === 'source') expandRef.current?.focus({ preventScroll: true });
     };
+    setExpanded(expand ? !expanded : false);
     setFocused(next);
   }
   useFullscreenShortcut(() => toggleFocus());
@@ -119,7 +123,7 @@ export function TransformDetail({ snippet, initialTab, showTitle, notify }: Prop
                 <div className={`transform-editor-body transform-input-body${invalid ? ' is-invalid' : ''}`}>
                   <div className="code-window-bar is-floating">
                     <div className="code-wrap-floating"><CodeWrapButton enabled={wrapping} onToggle={toggleWrapping} /></div>
-                    <button ref={inputExpandRef} type="button" className="icon-button code-expand" aria-label={focused === 'input' ? '恢复正文' : '全屏输入'} title={focused === 'input' ? '恢复正文（Ctrl+Shift+F / Esc）' : '全屏输入（Ctrl+Shift+F）'} aria-keyshortcuts="Control+Shift+F Meta+Shift+F" aria-pressed={focused === 'input'} onClick={() => toggleFocus('input')}>{focused === 'input' ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
+                    <FullscreenButton ref={inputExpandRef} focused={focused === 'input'} expanded={expanded && focused === 'input'} label="全屏输入" onToggle={expand => toggleFocus('input', expand)} />
                   </div>
                   <CodeEditor ref={inputRef} snippet={inputSnippet} wrapping={wrapping} editable onChange={setInput} ariaLabel="转换输入" invalid={invalid} describedBy={invalid ? 'transform-input-error' : undefined} />
                   {input === '' && <span className="transform-placeholder" aria-hidden="true">输入或粘贴待转换的文本</span>}
@@ -127,7 +131,7 @@ export function TransformDetail({ snippet, initialTab, showTitle, notify }: Prop
                 <div className="transform-input-error" id="transform-input-error" role="alert">{invalid ? result.message : ''}</div>
                 {focused === 'input' && <footer className="transform-input-status"><div className="transform-status-row"><span><Zap size={13} />停止输入 500ms 后自动转换</span><span role="status">{status}</span></div>{result.status === 'error' && <p className="transform-runtime-error" role="alert">{result.message}</p>}</footer>}
               </section>
-              <TransformOutput ref={outputRef} result={result} fallbackLanguage={config.outputLanguage} notify={notify} focused={focused === 'output'} active={active === 'transform'} onToggleFocus={() => toggleFocus('output')} />
+              <TransformOutput ref={outputRef} result={result} fallbackLanguage={config.outputLanguage} notify={notify} focused={focused === 'output'} expanded={expanded && focused === 'output'} active={active === 'transform'} onToggleFocus={expand => toggleFocus('output', expand)} />
             </div>
             <div className="transform-status-row"><span><Zap size={13} />停止输入 500ms 后自动转换</span><span role="status" aria-live="polite">{status}</span></div>
             {result.status === 'error' && <p className="transform-runtime-error" role="alert">{result.message}</p>}
@@ -135,7 +139,7 @@ export function TransformDetail({ snippet, initialTab, showTitle, notify }: Prop
           <div id="panel-transform-code" className="transform-source-panel" role="tabpanel" aria-labelledby="tab-transform-code" hidden={active !== 'transform-code'}>
             <div className="code-card">
               <div className="code-wrap-floating"><CodeWrapButton enabled={wrapping} onToggle={toggleWrapping} /></div>
-              <button ref={expandRef} type="button" className="icon-button code-expand" aria-label={focused === 'source' ? '恢复正文' : '展开代码'} title={focused === 'source' ? '恢复正文（Ctrl+Shift+F / Esc）' : '展开代码（Ctrl+Shift+F）'} aria-keyshortcuts="Control+Shift+F Meta+Shift+F" aria-pressed={focused === 'source'} onClick={() => toggleFocus('source')}>{focused === 'source' ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
+              <FullscreenButton ref={expandRef} focused={focused === 'source'} expanded={expanded && focused === 'source'} onToggle={expand => toggleFocus('source', expand)} />
               {visitedCode && <CodeEditor ref={sourceRef} snippet={source} wrapping={wrapping} copyEnabled={active === 'transform-code'} onCopy={() => copy(source.code, 'code')} />}
               <footer className="code-statusbar">
                 <button type="button" className="copy-code" onClick={() => void copy(source.code, 'code')}>{copied === 'code' ? <Check size={16} /> : <Copy size={16} />}{copied === 'code' ? '已复制' : '复制当前代码'}</button>

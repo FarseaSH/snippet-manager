@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, Code2, Copy, Eye, Maximize2, Minimize2, RotateCcw } from 'snippet-manager/icons/ui';
+import { Check, Code2, Copy, Eye, RotateCcw } from 'snippet-manager/icons/ui';
 import type { Snippet } from '../../core/types';
 import { languageName } from '../../core/language-name';
 import { copyText } from '../../services/clipboard';
@@ -19,6 +19,8 @@ import { useFullscreenShortcut } from './useFullscreenShortcut';
 import { parameterHistoryGroups } from '../../core/input-history';
 import { useInputHistory } from './useInputHistory';
 import { CodeWrapButton, useCodeWrapping } from './CodeWrapping';
+import { FullscreenButton } from './FullscreenButton';
+import { useFullscreenRange } from '../../app/WorkspaceFullscreen';
 
 interface Props { snippet: Snippet; initialTab?: string; showTitle?: boolean; notify(message: string): void }
 const isHtmlLanguage = (language: string) => ['html', 'html5', 'htm'].includes(language.trim().toLowerCase());
@@ -36,6 +38,7 @@ function CodeSnippetDetail({ snippet, initialTab, showTitle = true, notify }: Pr
   const [visitedHtml, setVisitedHtml] = useState<{ path: string; ids: Set<string> }>({ path: snippet.path, ids: new Set() });
   const modeViews = useRef<{ preview?: () => void; source?: () => void }>({});
   const [focused, setFocused] = useState(false);
+  const { expanded, setExpanded } = useFullscreenRange(focused);
   const editorRef = useRef<CodeEditorHandle>(null);
   const restoreEditor = useRef<(() => void) | undefined>(undefined);
   const expandButtonRef = useRef<HTMLButtonElement>(null);
@@ -84,20 +87,22 @@ function CodeSnippetDetail({ snippet, initialTab, showTitle = true, notify }: Pr
     restoreEditor.current?.(); restoreEditor.current = undefined;
     if (!focused && wasFocused.current) expandButtonRef.current?.focus({ preventScroll: true });
     wasFocused.current = focused;
-  }, [focused]);
+  }, [focused, expanded]);
   useEffect(() => {
     if (!focused) return;
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (document.querySelector('dialog:modal, .folder-icon-popover:popover-open')) return;
+        if (event.defaultPrevented || document.querySelector('dialog:modal, .html-code-dialog:popover-open, .folder-icon-popover:popover-open')) return;
         event.preventDefault();
+        event.stopPropagation();
+        if (!isPreview && editorRef.current?.closeSearch?.()) return;
         restoreEditor.current = saveCodeViewState();
         setFocused(false);
       }
     };
     window.addEventListener('keydown', escape, true);
     return () => window.removeEventListener('keydown', escape, true);
-  }, [focused, sub?.id]);
+  }, [focused, sub?.id, isPreview]);
   function saveCodeViewState() {
     const restoreSource = editorRef.current?.saveViewState();
     const restorePreview = (isHtml ? htmlPreviewRef.current : previewRef.current)?.saveViewState();
@@ -112,9 +117,10 @@ function CodeSnippetDetail({ snippet, initialTab, showTitle = true, notify }: Pr
     else modeViews.current.preview = (isHtml ? htmlPreviewRef.current : previewRef.current)?.saveViewState();
     setShowSource(value => !value);
   }
-  function toggleFocus() {
+  function toggleFocus(expand = false) {
     restoreEditor.current = saveCodeViewState();
-    setFocused(value => !value);
+    setExpanded(expand ? !expanded : false);
+    setFocused(value => expand || !value);
   }
   useFullscreenShortcut(toggleFocus, { enabled: Boolean(sub) });
   async function copy(value: string, message: string, code = false) {
@@ -156,9 +162,7 @@ function CodeSnippetDetail({ snippet, initialTab, showTitle = true, notify }: Pr
             <span className="code-window-title">{isHtml ? 'HTML' : 'Markdown'} 预览</span>
           </>}
           {!isPreview && <div className="code-wrap-floating"><CodeWrapButton enabled={wrapping} onToggle={toggleWrapping} /></div>}
-          <button ref={expandButtonRef} type="button" className="icon-button code-expand" aria-label={focused ? '恢复正文' : '展开代码'} title={focused ? '恢复正文（Ctrl+Shift+F / Esc）' : '展开代码（Ctrl+Shift+F）'} aria-keyshortcuts="Control+Shift+F Meta+Shift+F" aria-pressed={focused} aria-controls="code-panel" onClick={toggleFocus}>
-            {focused ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-          </button>
+          <FullscreenButton ref={expandButtonRef} focused={focused} expanded={expanded} controls="code-panel" onToggle={toggleFocus} />
         </div>
         <div className="code-views">
           <div className={`code-view ${isPreviewable && !showSource ? 'is-inactive' : ''}`}>
@@ -168,7 +172,7 @@ function CodeSnippetDetail({ snippet, initialTab, showTitle = true, notify }: Pr
             {displaySub?.markdownPreview ? <MarkdownPreview ref={previewRef} key={`${snippet.path}:${sub.id}`} preview={displaySub.markdownPreview} active={!showSource} notify={notify} /> : <MarkdownPreviewPlaceholder key={`${snippet.path}:${sub.id}`} error={renderError} />}
           </div>}
           {previewFiles.filter(file => isHtmlLanguage(file.language) && ((visitedHtml.path === snippet.path && visitedHtml.ids.has(file.id)) || file.id === sub.id)).map(file => <div key={`${snippet.path}:${file.id}`} className={`code-view ${!isHtml || file.id !== sub.id || showSource ? 'is-inactive' : ''}`}>
-            <HtmlPreview ref={file.id === sub.id ? htmlPreviewRef : undefined} entry={file} files={previewFiles} onEscape={() => setFocused(false)} onToggleFullscreen={() => { if (isHtml && file.id === sub.id && !showSource) toggleFocus(); }} />
+            <HtmlPreview ref={file.id === sub.id ? htmlPreviewRef : undefined} entry={file} files={previewFiles} onEscape={() => { if (focused) toggleFocus(); }} onToggleFullscreen={() => { if (isHtml && file.id === sub.id && !showSource) toggleFocus(); }} />
           </div>)}
         </div>
         <footer className="code-statusbar" aria-label="当前代码状态栏">

@@ -6,6 +6,23 @@ const pagesMode = () => Boolean(test.info().config.metadata.pagesSource);
 const folderRoute = () => pagesMode() ? '?folder=published%2Fpython' : 'folder/python';
 const snippetRoute = () => pagesMode() ? '?snippet=published%2Fpython%2Fhttp%2Frequests.md' : 'snippet/python/http/requests';
 
+test('多代码源正文支持扩大全屏，设置弹窗保留范围，活动栏导航后恢复分栏', async ({ page }) => {
+  test.skip(!pagesMode(), '多代码源模式用例');
+  await page.goto(snippetRoute());
+  const expand = page.locator('.code-expand');
+  await page.keyboard.down('Control');
+  await expand.click();
+  await page.keyboard.up('Control');
+  await expect(page.locator('.app-body')).toHaveClass(/is-expanded-fullscreen/);
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: '设置', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.app-body')).toHaveClass(/is-expanded-fullscreen/);
+  await page.getByRole('button', { name: '全部片段', exact: true }).first().click();
+  await expect(page.locator('.app-body')).not.toHaveClass(/is-expanded-fullscreen/);
+  await expect(page.locator('.sidebar')).toBeVisible();
+});
+
 test.beforeEach(async ({ page }) => {
   if (!pagesMode()) return;
   const snippets = await Promise.all(['python/http/requests.md', 'python/files/read-json.md', 'python/files/json/format.md'].map(async file => ({ path: file, markdown: await fs.readFile(path.resolve('tests/fixtures/library', file), 'utf8') })));

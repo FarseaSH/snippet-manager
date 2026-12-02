@@ -41,6 +41,9 @@ test('代码全屏可重复切换，长按只切换一次，保留折叠和 Ctrl
   await expect(page.locator('.snippet-detail-layout')).toHaveClass(/code-focused/);
   await expect(find).toHaveValue('line');
   await page.keyboard.press('Escape');
+  await expect(find).toHaveCount(0);
+  await expect(page.locator('.snippet-detail-layout')).toHaveClass(/code-focused/);
+  await page.keyboard.press('Escape');
   await expect(page.locator('.snippet-detail-layout')).not.toHaveClass(/code-focused/);
 });
 
