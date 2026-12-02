@@ -396,10 +396,11 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .loading-state { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; padding: 25px; color: var(--text-accent); }
 .loading-state h1 { font-size: 19px; font-weight: 500; }
 .loading-state p { font-size: 13px; line-height: 1.8; text-align: center; }
-.toast { display: flex; align-items: center; justify-content: center; gap: 8px; position: fixed; z-index: 50; bottom: 28px; left: 50%; transform: translate(-50%, 10px); padding: 11px 17px; border-radius: 9px; background: var(--text-primary); color: #fafafa; font-size: 12px; box-shadow: 0 5px 20px var(--shadow); opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; white-space: nowrap; }
-.toast.visible { opacity: 1; transform: translate(-50%, 0); }
+.toast { display: flex; align-items: center; justify-content: center; gap: 8px; position: fixed; z-index: 50; bottom: 28px; left: 50%; transform: translate(-50%, 8px); padding: 11px 17px; border-radius: 9px; background: var(--text-primary); color: #fafafa; font-size: 12px; box-shadow: 0 5px 20px var(--shadow); opacity: 0; pointer-events: none; transition: opacity 220ms ease-in, transform 220ms ease-in; white-space: nowrap; }
+.toast.visible { opacity: 1; transform: translate(-50%, 0); transition-duration: 180ms; transition-timing-function: ease-out; }
 .toast { width: max-content; white-space: normal; text-align: center; }
 .toast > span { min-width: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .toast { transform: translate(-50%, 0); transition: none; } }
 .update-banner { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; justify-content: center; gap: 12px; background: var(--accent-soft); border-top: 1px solid var(--accent-border); padding: 11px 16px; color: var(--text-accent); font-size: 12px; }
 .update-banner button { background: var(--accent); color: white; padding: 6px 10px; font-size: 11px; border-radius: 5px; }
 .spin { animation: spin 1s linear infinite; }

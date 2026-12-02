@@ -12,6 +12,7 @@ import { searchSnippets } from '../core/search';
 import { readPreference, savePreference } from '../services/clipboard';
 import type { Folder } from '../core/types';
 import { useToastPlacement } from './useToastPlacement';
+import { useToast } from './useToast';
 import { useCopyModifierListener } from '../features/snippets/useCopyModifier';
 import { SourceSettings } from './SourceSettings';
 import { SettingsDialog } from './SettingsDialog';
@@ -43,7 +44,7 @@ export function App() {
   useCopyModifierListener();
   const [state, dispatch] = useReducer(reducer, { query: '', expanded: new Set<string>(PAGES_SOURCE ? ['published'] : []) });
   const [searchCurrent, setSearchCurrent] = useState(false);
-  const [toast, setToast] = useState('');
+  const { message: toast, visible: toastVisible, notify, onTransitionEnd: onToastTransitionEnd } = useToast();
   const [listScrolling, handleListScroll] = useScrollActivity();
   const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 700px)').matches);
   const [isNarrow, setIsNarrow] = useState(() => window.matchMedia('(max-width: 1100px)').matches);
@@ -52,7 +53,6 @@ export function App() {
   const drawerBackRef = useRef<HTMLButtonElement>(null);
   const drawerOpener = useRef<HTMLButtonElement | null>(null);
   const restoreDone = useRef(false);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const routeLocation = useLocation();
   const isSettings = routeLocation.pathname.replace(/\/$/, '') === SETTINGS_PATH;
   const savedBackground = routeLocation.state?.settingsBackground as Location | undefined;
@@ -151,8 +151,6 @@ export function App() {
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
   }, [closeDrawer, drawerOpen, isSettings]);
-  useEffect(() => () => clearTimeout(toastTimer.current), []);
-  function notify(message: string) { setToast(message); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 2200); }
   function goHome() {
     restoreDone.current = true;
     dispatch({ type: 'query', value: '' });
@@ -255,7 +253,7 @@ export function App() {
     />}
     <div className="mobile-cache" inert={mobileDrawer}>{!pwa.online ? <WifiOff size={12} /> : <span className="status-dot" />}{cacheText}{pwa.canInstall && <button onClick={() => void pwa.install()}>安装</button>}{pwa.cache === 'error' && <button onClick={pwa.retry}>重试</button>}</div>
     {pwa.updateReady && <div className="update-banner" role="status" inert={mobileDrawer}><ArrowDownToLine size={16} /><span>新版本已完整准备好</span><button onClick={pwa.update}>刷新更新</button></div>}
-    <div className={`toast ${toast ? 'visible' : ''}`} style={toastPlacement} role="status" aria-live="polite">{toast && <><Check size={15} /><span>{toast}</span></>}</div>
+    <div className={`toast ${toastVisible ? 'visible' : ''}`} style={toastPlacement} onTransitionEnd={onToastTransitionEnd} role="status" aria-live="polite">{toast && <><Check size={15} /><span>{toast}</span></>}</div>
     {isSettings && <SettingsDialog close={closeSettings}>{PAGES_SOURCE ? <SourceSettings sources={sources} focusAdd={routeLocation.state?.focusAdd === true} /> : <p className="settings-empty">暂无可调整的设置。</p>}</SettingsDialog>}
   </div>;
 }
